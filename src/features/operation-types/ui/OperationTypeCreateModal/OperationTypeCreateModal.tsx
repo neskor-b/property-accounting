@@ -1,5 +1,5 @@
 import { Flex, Form, Input, Modal, Radio, Typography } from 'antd';
-import { FormProvider, useForm } from 'react-hook-form';
+import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { formFieldFor, FormSection } from '../../../../renderer/lib/components';
 import { useSaveFailure } from '../../../../renderer/lib/notifications';
@@ -40,8 +40,14 @@ export function OperationTypeCreateModal({
 }: OperationTypeCreateModalProps) {
   const form = useForm<OperationTypeCreateValues>({
     resolver: zodResolver(operationTypeCreateSchema),
-    defaultValues: { name: '', primitive: fixedPrimitive ?? 'INCOMING', basisDocuments: [] },
+    defaultValues: {
+      name: '',
+      primitive: fixedPrimitive ?? 'INCOMING',
+      basisDocuments: [],
+      basisDocumentGroups: [],
+    },
   });
+  const groups = useWatch({ control: form.control, name: 'basisDocumentGroups' });
   const saveFailure = useSaveFailure({
     setError: form.setError,
     message: 'Не вдалося створити тип операції',
@@ -133,10 +139,29 @@ export function OperationTypeCreateModal({
           >
             <Field name="basisDocuments" id="operation-type-basis-documents" spacing="none">
               {(field) => (
-                <BasisDocumentRulesEditor value={field.value} onChange={field.onChange} />
+                <BasisDocumentRulesEditor
+                  value={field.value}
+                  onChange={field.onChange}
+                  groups={groups}
+                  onGroupsChange={(next) =>
+                    form.setValue(
+                      'basisDocumentGroups',
+                      [...next].map((group) => ({
+                        ...group,
+                        documentTypeIds: [...group.documentTypeIds],
+                      })),
+                      { shouldDirty: true, shouldValidate: true },
+                    )
+                  }
+                />
               )}
             </Field>
           </FormSection>
+          {form.formState.errors.basisDocumentGroups ? (
+            <Typography.Paragraph type="danger">
+              Перевірте назви переліків і виберіть від двох типів у кожному
+            </Typography.Paragraph>
+          ) : null}
         </Form>
       </FormProvider>
     </Modal>

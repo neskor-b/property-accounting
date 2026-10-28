@@ -123,12 +123,13 @@ export function excludeDocumentOptionPage(
 export function useDocumentOptionSource(parameters: {
   readonly selectedValue: string;
   readonly toOption: (document: DocumentDto) => SearchSelectOption;
+
   readonly documentTypeIds?: readonly string[];
   readonly excludedId?: string;
   /** Offer only documents listed on some inventory card's «Документи» tab. */
   readonly linkedToInventory?: true;
 }) {
-  return useSearchSelectSource<DocumentDto>({
+  const source = useSearchSelectSource<DocumentDto>({
     optionsQueryKey: [
       ...documentKeys.options(),
       {
@@ -177,9 +178,24 @@ export function useDocumentOptionSource(parameters: {
       ]);
       return excludeDocumentOptionPage(page, excludedId, excludedDocument.items.length > 0);
     },
-    toOption: parameters.toOption,
+    toOption: (document) => ({
+      ...parameters.toOption(document),
+      documentTypeId: document.documentTypeId,
+    }),
     selectedValue: parameters.selectedValue,
   });
+  return {
+    ...source,
+    // Feature-owned metadata identifies the actual document type without a second form value.
+    documentTypeIdOf: (documentId: string): string | null => {
+      const option = source.options.find(
+        (option) => 'value' in option && option.value === documentId,
+      );
+      return option && 'documentTypeId' in option && typeof option.documentTypeId === 'string'
+        ? option.documentTypeId
+        : null;
+    },
+  };
 }
 
 export async function invalidateDocument(

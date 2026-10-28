@@ -4,7 +4,7 @@ export { createDocumentRoutes, documentsNavigationItem } from './routes';
 export { BasisDocumentFields } from './ui/BasisDocumentFields';
 export {
   basisDocumentIdsOf,
-  basisFailureDocumentTypeIds,
+  basisFailureFields,
   hasRequiredBasisDocuments,
   keepAllowedChoices,
   type BasisDocumentChoice,
@@ -12,8 +12,7 @@ export {
 // The same creation modal a basis field opens; the inventory card's documents tab
 // creates a document and attaches it (design §3.7), so one form, one duplicate warning.
 export { DocumentCreateModal } from './ui/DocumentCreateModal';
-// Generated files can link to any registered document. A basis field is bound to one type,
-// so the generated-file picker reuses this feature-owned unrestricted source.
+// Generated files and basis fields reuse this feature-owned source with their allowed type filter.
 export { useDocumentOptionSource } from './api/document-api';
 // An operation change alters the related operations on a document card.
 export { invalidateDocument } from './api/document-api';

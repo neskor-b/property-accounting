@@ -1,6 +1,7 @@
 import type { FieldPath } from 'react-hook-form';
+import type { OperationTypeBasisDocumentGroupDto } from '../../../shared/operation-types/contract';
 import type { PublicError } from '../../../shared/ipc/result';
-import { basisFailureDocumentTypeIds } from '../../documents';
+import { basisFailureFields } from '../../documents';
 import type { OperationFormInput } from './operation-form-schema';
 
 // Which form field each posting failure code points to (specification §9). Line-level codes
@@ -25,10 +26,11 @@ const fieldByFailureCode: Readonly<Record<string, keyof OperationFormInput>> = {
  */
 export function operationSaveFailureField(
   failure: PublicError,
+  groups: readonly OperationTypeBasisDocumentGroupDto[] = [],
 ): FieldPath<OperationFormInput> | readonly FieldPath<OperationFormInput>[] | null {
-  const basisTypeIds = basisFailureDocumentTypeIds(failure);
-  if (basisTypeIds !== null) {
-    return basisTypeIds.map((documentTypeId) => `basisDocuments.${documentTypeId}` as const);
+  const basisFields = basisFailureFields(failure, 'basisDocuments', groups);
+  if (basisFields !== null) {
+    return basisFields as readonly FieldPath<OperationFormInput>[];
   }
   return fieldByFailureCode[failure.code] ?? null;
 }

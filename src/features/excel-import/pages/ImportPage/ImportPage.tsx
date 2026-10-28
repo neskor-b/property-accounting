@@ -1,8 +1,8 @@
 import { Button, Card, Flex, Result, Steps } from 'antd';
 import { useNavigate } from '@tanstack/react-router';
-import { FormProvider, useForm } from 'react-hook-form';
+import { FormProvider, useForm, useFormContext, type FieldPath } from 'react-hook-form';
 import { LoadingState, Page, QueryState } from '../../../../renderer/lib/components';
-import { useFailureToast, useQueryFailureNotice } from '../../../../renderer/lib/notifications';
+import { useSaveFailure, useQueryFailureNotice } from '../../../../renderer/lib/notifications';
 import { missingMappings } from '../../../../shared/excel-import/contract';
 import {
   useCommitImportMutation,
@@ -18,7 +18,7 @@ import {
   type ImportFormValues,
 } from '../../model/import-form';
 import { useBackupGuard } from '../../../data';
-import { hasRequiredBasisDocuments } from '../../../documents';
+import { basisFailureFields, hasRequiredBasisDocuments } from '../../../documents';
 import { useOperationTypes } from '../../../operation-types';
 import { useImportFlow } from '../../model/useImportFlow';
 import { useImportFormValues } from '../../model/useImportFormValues';
@@ -44,7 +44,8 @@ function ImportScreen() {
   const flow = useImportFlow();
   const source = useStatementSource();
   const navigate = useNavigate();
-  const failureToast = useFailureToast();
+  const { setError } = useFormContext<ImportFormValues>();
+  const saveFailure = useSaveFailure({ setError, message: 'Не вдалося виконати імпорт' });
   const { guard } = useBackupGuard();
   // The review follows every decision, override and parameter the form holds, and the request is
   // built from these values, so the screen and the query never disagree.
@@ -88,11 +89,19 @@ function ImportScreen() {
   const receiptReady =
     !needsReceipt ||
     (receiptType !== undefined &&
-      hasRequiredBasisDocuments(receiptType.basisDocuments, parameters.basisDocuments));
+      hasRequiredBasisDocuments(
+        receiptType.basisDocuments,
+        parameters.basisDocuments,
+        receiptType.basisDocumentGroups,
+      ));
   const writeOffReady =
     !needsWriteOff ||
     (writeOffType !== undefined &&
-      hasRequiredBasisDocuments(writeOffType.basisDocuments, parameters.writeOffBasisDocuments));
+      hasRequiredBasisDocuments(
+        writeOffType.basisDocuments,
+        parameters.writeOffBasisDocuments,
+        writeOffType.basisDocumentGroups,
+      ));
   const parametersReady = receiptReady && writeOffReady;
   const nothingToWrite =
     readyReview === undefined ||
@@ -113,7 +122,39 @@ function ImportScreen() {
         run: async () => flow.finish(await commit.mutateAsync(request)),
       });
     } catch (error) {
-      failureToast('Не вдалося виконати імпорт')(error);
+      saveFailure(error, (failure) => {
+        const fields = [
+          ...(needsReceipt && receiptType
+            ? [
+                {
+                  type: receiptType,
+                  path: 'parameters.basisDocuments',
+                  choice: parameters.basisDocuments,
+                },
+              ]
+            : []),
+          ...(needsWriteOff && writeOffType
+            ? [
+                {
+                  type: writeOffType,
+                  path: 'parameters.writeOffBasisDocuments',
+                  choice: parameters.writeOffBasisDocuments,
+                },
+              ]
+            : []),
+        ].flatMap(({ type, path, choice }) => {
+          const knownTypes = new Set([
+            ...type.basisDocuments.map((rule) => rule.documentTypeId),
+            ...Object.keys(choice),
+          ]);
+          return (basisFailureFields(failure, path, type.basisDocumentGroups) ?? []).filter(
+            (field) =>
+              field.startsWith(`${path}GroupFields.`) ||
+              knownTypes.has(field.slice(path.length + 1)),
+          );
+        });
+        return fields as readonly FieldPath<ImportFormValues>[];
+      });
     }
   }
 

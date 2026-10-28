@@ -8,11 +8,15 @@ import {
   type FieldValues,
 } from 'react-hook-form';
 import { compareBasisDocuments } from '../../../../shared/operation-types/basis-document-order';
-import type { OperationTypeBasisDocumentDto } from '../../../../shared/operation-types/contract';
+import type {
+  OperationTypeBasisDocumentDto,
+  OperationTypeBasisDocumentGroupDto,
+} from '../../../../shared/operation-types/contract';
 import { useDocumentTypes } from '../../../document-types';
 import { useDocumentLabel } from '../../api/document-api';
 import type { BasisDocumentChoice } from '../../lib/basis-document-choice';
 import { BasisDocumentSelect } from '../BasisDocumentSelect';
+import { AlternativeBasisRow } from './AlternativeBasisRow';
 import styles from './BasisDocumentFields.module.css';
 
 type BasisDocumentFieldsProps<Input extends FieldValues> = {
@@ -21,6 +25,7 @@ type BasisDocumentFieldsProps<Input extends FieldValues> = {
   readonly operationTypeId: string;
   /** The operation type's basis list, already in basis order. */
   readonly requirements: readonly OperationTypeBasisDocumentDto[];
+  readonly groups: readonly OperationTypeBasisDocumentGroupDto[];
   /** The choice object in the surrounding FormProvider. */
   readonly name: FieldPathByValue<Input, BasisDocumentChoice>;
 };
@@ -34,15 +39,19 @@ export function BasisDocumentFields<Input extends FieldValues>({
   idPrefix,
   operationTypeId,
   requirements,
+  groups,
   name,
 }: BasisDocumentFieldsProps<Input>) {
-  const { field } = useController<Input>({ name });
+  const { field, fieldState } = useController<Input>({ name });
   // The name is constrained to choice objects, while RHF resolves a generic path as a wider union.
   const value = field.value as BasisDocumentChoice;
   const documentTypes = useDocumentTypes(true).data ?? [];
   const nameOf = (documentTypeId: string) =>
     documentTypes.find((type) => type.id === documentTypeId)?.name ?? 'Тип документа';
-  const listed = new Set(requirements.map((requirement) => requirement.documentTypeId));
+  const listed = new Set([
+    ...requirements.map((requirement) => requirement.documentTypeId),
+    ...groups.flatMap((group) => group.documentTypes.map((type) => type.documentTypeId)),
+  ]);
   const historical = Object.entries(value)
     .filter(([documentTypeId, documentId]) => !listed.has(documentTypeId) && documentId !== '')
     .map(([documentTypeId, documentId]) => ({
@@ -52,6 +61,20 @@ export function BasisDocumentFields<Input extends FieldValues>({
       required: null,
     }))
     .sort(compareBasisDocuments);
+  const configured = [
+    ...requirements.map((requirement) => ({
+      ...requirement,
+      kind: 'single' as const,
+      requirement,
+    })),
+    ...groups.map((group) => ({
+      kind: 'group' as const,
+      group,
+      documentTypeId: group.id,
+      documentTypeName: group.name,
+      required: true,
+    })),
+  ].sort(compareBasisDocuments);
   const headingId = `${idPrefix}-heading`;
   const fieldId = (documentTypeId: string) => `${idPrefix}-${documentTypeId}`;
   const fieldName = (documentTypeId: string) => `${name}.${documentTypeId}` as FieldPath<Input>;
@@ -67,7 +90,7 @@ export function BasisDocumentFields<Input extends FieldValues>({
       <Typography.Text strong id={headingId}>
         Документи-підстави
       </Typography.Text>
-      {requirements.length === 0 ? (
+      {requirements.length === 0 && groups.length === 0 ? (
         <Typography.Text type="secondary">
           Операції цього типу проводяться без документа-підстави.{' '}
           <Link to="/operation-types/$operationTypeId" params={{ operationTypeId }}>
@@ -75,14 +98,26 @@ export function BasisDocumentFields<Input extends FieldValues>({
           </Link>
         </Typography.Text>
       ) : null}
-      {requirements.map((requirement) => (
-        <ListedBasisRow<Input>
-          key={requirement.documentTypeId}
-          id={fieldId(requirement.documentTypeId)}
-          name={fieldName(requirement.documentTypeId)}
-          requirement={requirement}
-        />
-      ))}
+      {fieldState.error?.message ? (
+        <Typography.Text type="danger">{fieldState.error.message}</Typography.Text>
+      ) : null}
+      {configured.map((requirement) =>
+        requirement.kind === 'group' ? (
+          <AlternativeBasisRow<Input>
+            key={requirement.group.id}
+            id={fieldId(requirement.group.id)}
+            choicePath={name}
+            group={requirement.group}
+          />
+        ) : (
+          <ListedBasisRow<Input>
+            key={requirement.documentTypeId}
+            id={fieldId(requirement.documentTypeId)}
+            name={fieldName(requirement.documentTypeId)}
+            requirement={requirement.requirement}
+          />
+        ),
+      )}
       {historical.map((basis) => (
         <HistoricalBasisRow<Input>
           key={basis.documentTypeId}

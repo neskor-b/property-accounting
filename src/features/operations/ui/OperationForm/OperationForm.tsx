@@ -39,7 +39,7 @@ export function OperationForm({
   onSaveDraft,
   onSaveAndPost,
 }: OperationFormProps) {
-  const operationTypes = useOperationTypes();
+  const operationTypes = useOperationTypes(true);
   const types = operationTypes.data ?? [];
   const scope = mode === 'create' ? primitiveScope : null;
   const form = useForm<OperationFormInput, undefined, OperationFormValues>({
@@ -67,7 +67,12 @@ export function OperationForm({
       if (selectedPrimitive === null) throw new Error('Не вдалося визначити тип операції');
       await save(values, selectedPrimitive);
     } catch (error) {
-      applySaveFailure(error, operationSaveFailureField);
+      applySaveFailure(error, (failure) =>
+        operationSaveFailureField(
+          failure,
+          types.find((type) => type.id === values.operationTypeId)?.basisDocumentGroups ?? [],
+        ),
+      );
     }
   }
 

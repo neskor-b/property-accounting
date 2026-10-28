@@ -1,7 +1,7 @@
 import type { MovementPrimitive } from '../../../../shared/operations/movement';
 import { operationTypesForPrimitive } from '../../model/operation-type-scope';
 import { Col, DatePicker, Input, Row, Select, Space, Typography } from 'antd';
-import { useFormContext, useWatch } from 'react-hook-form';
+import { useFormContext, useWatch, type FieldPath } from 'react-hook-form';
 import dayjs from 'dayjs';
 import { formFieldFor } from '../../../../renderer/lib/components';
 import { BasisDocumentFields, keepAllowedChoices } from '../../../documents';
@@ -23,11 +23,14 @@ type OperationHeaderFieldsProps = {
  */
 export function OperationHeaderFields({ primitiveScope = null }: OperationHeaderFieldsProps) {
   const { control, clearErrors, getValues, setValue } = useFormContext<OperationFormInput>();
-  const operationTypes = useOperationTypes();
+  const operationTypes = useOperationTypes(true);
   const selectedOperationTypeId = useWatch({ control, name: 'operationTypeId' });
-  const availableTypes = operationTypesForPrimitive(operationTypes.data ?? [], primitiveScope);
+  const availableTypes = operationTypesForPrimitive(
+    (operationTypes.data ?? []).filter((type) => type.isActive),
+    primitiveScope,
+  );
   const selectedOperationType =
-    availableTypes.find((type) => type.id === selectedOperationTypeId) ?? null;
+    (operationTypes.data ?? []).find((type) => type.id === selectedOperationTypeId) ?? null;
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -55,12 +58,16 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
                     // A document whose type the new list also holds stays; the rest leave the
                     // form and the request. A refusal about the old list no longer applies.
                     const nextType = availableTypes.find((type) => type.id === next);
-                    clearErrors('basisDocuments');
+                    clearErrors([
+                      'basisDocuments',
+                      'basisDocumentsGroupFields' as FieldPath<OperationFormInput>,
+                    ]);
                     setValue(
                       'basisDocuments',
                       keepAllowedChoices(
                         getValues('basisDocuments'),
                         nextType?.basisDocuments ?? [],
+                        nextType?.basisDocumentGroups ?? [],
                       ),
                     );
                     // A state mechanism keeps its holder in the source fields, so the holder
@@ -121,6 +128,7 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
           idPrefix="operation-basis"
           operationTypeId={selectedOperationType.id}
           requirements={selectedOperationType.basisDocuments}
+          groups={selectedOperationType.basisDocumentGroups}
           name="basisDocuments"
         />
       ) : null}

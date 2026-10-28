@@ -1,6 +1,6 @@
 import { DatePicker, Flex, Radio, Select } from 'antd';
 import dayjs from 'dayjs';
-import { useFormContext, useWatch } from 'react-hook-form';
+import { useFormContext, useWatch, type FieldPath } from 'react-hook-form';
 import type { OperationTypeDto } from '../../../../shared/operation-types/contract';
 import { formFieldFor, GuidanceAlert } from '../../../../renderer/lib/components';
 import { BasisDocumentFields, keepAllowedChoices } from '../../../documents';
@@ -31,7 +31,7 @@ export function ImportSettings({ needsReceipt, needsWriteOff }: ImportSettingsPr
   const writeOffType = active.find((type) => type.id === parameters.writeOffOperationTypeId);
   const receiptTypes = active.filter((type) => type.primitive === 'INCOMING');
   const writeOffTypes = active.filter((type) => type.primitive === 'OUTGOING');
-  const { getValues, setValue } = useFormContext<ImportFormValues>();
+  const { getValues, setValue, clearErrors } = useFormContext<ImportFormValues>();
   const typeById = (id: string) => active.find((type) => type.id === id);
 
   // A document whose type the newly chosen type also lists stays; the rest leave the request.
@@ -39,7 +39,15 @@ export function ImportSettings({ needsReceipt, needsWriteOff }: ImportSettingsPr
     name: 'parameters.basisDocuments' | 'parameters.writeOffBasisDocuments',
     type: OperationTypeDto | undefined,
   ): void {
-    setValue(name, keepAllowedChoices(getValues(name), type?.basisDocuments ?? []));
+    clearErrors([name, `${name}GroupFields` as FieldPath<ImportFormValues>]);
+    setValue(
+      name,
+      keepAllowedChoices(
+        getValues(name),
+        type?.basisDocuments ?? [],
+        type?.basisDocumentGroups ?? [],
+      ),
+    );
   }
 
   return (
@@ -94,11 +102,14 @@ export function ImportSettings({ needsReceipt, needsWriteOff }: ImportSettingsPr
           />
         )}
       </Field>
-      {needsReceipt && receiptType !== undefined && receiptType.basisDocuments.length > 0 ? (
+      {needsReceipt &&
+      receiptType !== undefined &&
+      (receiptType.basisDocuments.length > 0 || receiptType.basisDocumentGroups.length > 0) ? (
         <BasisDocumentFields<ImportFormValues>
           idPrefix="import-basis"
           operationTypeId={receiptType.id}
           requirements={receiptType.basisDocuments}
+          groups={receiptType.basisDocumentGroups}
           name="parameters.basisDocuments"
         />
       ) : null}
@@ -155,11 +166,14 @@ export function ImportSettings({ needsReceipt, needsWriteOff }: ImportSettingsPr
               </Flex>
             )}
           </Field>
-          {writeOffType !== undefined && writeOffType.basisDocuments.length > 0 ? (
+          {writeOffType !== undefined &&
+          (writeOffType.basisDocuments.length > 0 ||
+            writeOffType.basisDocumentGroups.length > 0) ? (
             <BasisDocumentFields<ImportFormValues>
               idPrefix="import-write-off-basis"
               operationTypeId={writeOffType.id}
               requirements={writeOffType.basisDocuments}
+              groups={writeOffType.basisDocumentGroups}
               name="parameters.writeOffBasisDocuments"
             />
           ) : null}

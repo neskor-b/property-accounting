@@ -1,5 +1,8 @@
 import type { PublicError } from '../../../shared/ipc/result';
-import type { OperationTypeBasisDocumentDto } from '../../../shared/operation-types/contract';
+import type {
+  OperationTypeBasisDocumentDto,
+  OperationTypeBasisDocumentGroupDto,
+} from '../../../shared/operation-types/contract';
 
 /**
  * Form value of the basis block: document type id → chosen document id (`''` — none). One key per
@@ -10,7 +13,7 @@ export type BasisDocumentChoice = Readonly<Record<string, string>>;
 
 /** The chosen documents, the request's `basisDocumentIds`; empty choices are dropped. */
 export function basisDocumentIdsOf(choice: BasisDocumentChoice): string[] {
-  return Object.values(choice).filter((documentId) => documentId !== '');
+  return [...new Set(Object.values(choice).filter((documentId) => documentId !== ''))];
 }
 
 /**
@@ -20,9 +23,17 @@ export function basisDocumentIdsOf(choice: BasisDocumentChoice): string[] {
 export function hasRequiredBasisDocuments(
   requirements: readonly OperationTypeBasisDocumentDto[],
   choice: BasisDocumentChoice,
+  groups: readonly OperationTypeBasisDocumentGroupDto[] = [],
 ): boolean {
-  return requirements.every(
-    (requirement) => !requirement.required || (choice[requirement.documentTypeId] ?? '') !== '',
+  return (
+    requirements.every(
+      (requirement) => !requirement.required || (choice[requirement.documentTypeId] ?? '') !== '',
+    ) &&
+    groups.every(
+      (group) =>
+        group.documentTypes.filter((type) => (choice[type.documentTypeId] ?? '') !== '').length ===
+        1,
+    )
   );
 }
 
@@ -33,8 +44,12 @@ export function hasRequiredBasisDocuments(
 export function keepAllowedChoices(
   choice: BasisDocumentChoice,
   requirements: readonly OperationTypeBasisDocumentDto[],
+  groups: readonly OperationTypeBasisDocumentGroupDto[] = [],
 ): BasisDocumentChoice {
-  const allowed = new Set(requirements.map((requirement) => requirement.documentTypeId));
+  const allowed = new Set([
+    ...requirements.map((requirement) => requirement.documentTypeId),
+    ...groups.flatMap((group) => group.documentTypes.map((type) => type.documentTypeId)),
+  ]);
   return Object.fromEntries(
     Object.entries(choice).filter(
       ([documentTypeId, documentId]) => allowed.has(documentTypeId) && documentId !== '',
@@ -54,4 +69,42 @@ export function basisFailureDocumentTypeIds(failure: PublicError): readonly stri
     default:
       return null;
   }
+}
+
+/** Empty RHF focus/error anchor outside the choice record; never contains a document selection. */
+export function basisGroupFieldName(choicePath: string, groupId: string): string {
+  return `${choicePath}GroupFields.${groupId}`;
+}
+
+/** Form paths named by a basis refusal, or null when the refusal belongs to another field. */
+export function basisFailureFields(
+  failure: PublicError,
+  choicePath: string,
+  groups: readonly OperationTypeBasisDocumentGroupDto[] = [],
+): readonly string[] | null {
+  if (failure.code === 'BASIS_DOCUMENT_GROUP_REQUIRED') {
+    return failure.basisGroupIds.map((id) =>
+      groups.some((group) => group.id === id) ? basisGroupFieldName(choicePath, id) : choicePath,
+    );
+  }
+  if (failure.code === 'BASIS_DOCUMENT_GROUP_MULTIPLE') {
+    return [
+      groups.some((group) => group.id === failure.basisGroupId)
+        ? basisGroupFieldName(choicePath, failure.basisGroupId)
+        : choicePath,
+    ];
+  }
+  const ids = basisFailureDocumentTypeIds(failure);
+  return ids === null
+    ? null
+    : [
+        ...new Set(
+          ids.map((id) => {
+            const group = groups.find((group) =>
+              group.documentTypes.some((type) => type.documentTypeId === id),
+            );
+            return group ? basisGroupFieldName(choicePath, group.id) : `${choicePath}.${id}`;
+          }),
+        ),
+      ];
 }

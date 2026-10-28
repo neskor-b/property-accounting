@@ -1,8 +1,26 @@
 import { maxBasisDocumentTypes } from '../../../../shared/operation-types/basis-document-policy';
+import { useState } from 'react';
 import { CloseOutlined } from '@ant-design/icons';
-import { App as AntdApp, Button, Card, Form, Segmented, Select, Tag, Typography } from 'antd';
-import type { BasisDocumentRule } from '../../../../shared/operation-types/contract';
+import {
+  App as AntdApp,
+  Button,
+  Card,
+  Checkbox,
+  Dropdown,
+  Flex,
+  Form,
+  Input,
+  Segmented,
+  Select,
+  Tag,
+  Typography,
+} from 'antd';
+import type {
+  BasisDocumentGroupRule,
+  BasisDocumentRule,
+} from '../../../../shared/operation-types/contract';
 import { DocumentTypeQuickCreate, useDocumentTypes } from '../../../document-types';
+import { compareBasisDocuments } from '../../../../shared/operation-types/basis-document-order';
 import { compareBasisRules } from '../../lib/basis-document-order';
 import styles from './BasisDocumentRulesEditor.module.css';
 
@@ -10,6 +28,8 @@ type BasisDocumentRulesEditorProps = {
   readonly value: readonly BasisDocumentRule[];
   /** Receives the whole list in basis order, so equal lists compare equal. */
   readonly onChange: (next: readonly BasisDocumentRule[]) => void;
+  readonly groups: readonly BasisDocumentGroupRule[];
+  readonly onGroupsChange: (groups: readonly BasisDocumentGroupRule[]) => void;
   readonly disabled?: boolean;
 };
 
@@ -22,27 +42,44 @@ const requirementOptions: { value: Requirement; label: string }[] = [
 
 /**
  * The basis list of an operation type (§5.1.1), shared by the create window and the type card: a row
- * per document type with its «Обовʼязковий | За бажанням» switch, adding an active type that can be a
- * basis, creating a document type in place, and a disabled preview of the wizard's fields.
+ * per single type with its required switch, and named exact-one groups with a searchable checklist.
+ * Adding excludes types already used by either requirement set; preview follows basis order.
  * Controlled; names and states of document types come from the document types catalog. An inactive
  * type already in the list stays a row and can only be removed.
  */
 export function BasisDocumentRulesEditor({
   value,
   onChange,
+  groups,
+  onGroupsChange,
   disabled = false,
 }: BasisDocumentRulesEditorProps) {
+  const [adding, setAdding] = useState<'single' | null>(null);
   const { notification } = AntdApp.useApp();
   const documentTypes = useDocumentTypes(true).data ?? [];
   const typeById = new Map(documentTypes.map((type) => [type.id, type]));
   const nameOf = (id: string) => typeById.get(id)?.name ?? '';
   const rules = [...value].sort((left, right) => compareBasisRules(left, right, nameOf));
-  const atCapacity = value.length >= maxBasisDocumentTypes;
+  const previewFields = [
+    ...rules.map((rule) => ({
+      ...rule,
+      documentTypeName: nameOf(rule.documentTypeId),
+      explanation: null,
+    })),
+    ...groups.map((group) => ({
+      documentTypeId: group.id,
+      documentTypeName: group.name || 'Назва поля',
+      required: true,
+      explanation: 'Потрібен один документ будь-якого з вибраних типів',
+    })),
+  ].sort(compareBasisDocuments);
+  const used = new Set([
+    ...value.map((rule) => rule.documentTypeId),
+    ...groups.flatMap((group) => group.documentTypeIds),
+  ]);
+  const atCapacity = used.size >= maxBasisDocumentTypes;
   const candidates = documentTypes.filter(
-    (type) =>
-      type.isActive &&
-      type.causesMovement &&
-      !value.some((rule) => rule.documentTypeId === type.id),
+    (type) => type.isActive && type.causesMovement && !used.has(type.id),
   );
 
   function change(next: readonly BasisDocumentRule[], name = nameOf): void {
@@ -56,7 +93,7 @@ export function BasisDocumentRulesEditor({
 
   return (
     <div className={styles.editor}>
-      {rules.length === 0 ? (
+      {rules.length === 0 && groups.length === 0 ? (
         <Typography.Text type="secondary">
           Операції цього типу проводяться без документа-підстави
         </Typography.Text>
@@ -70,6 +107,7 @@ export function BasisDocumentRulesEditor({
               <li key={rule.documentTypeId} className={styles.row}>
                 <div className={styles.name}>
                   <Typography.Text>{name}</Typography.Text>
+                  <Tag>Конкретний тип</Tag>
                   {isInactive ? (
                     <>
                       {' '}
@@ -113,54 +151,94 @@ export function BasisDocumentRulesEditor({
           })}
         </ul>
       )}
+      {groups.map((group) => (
+        <AlternativeRuleEditor
+          key={group.id}
+          group={group}
+          candidates={documentTypes.filter(
+            (type) =>
+              group.documentTypeIds.includes(type.id) ||
+              (type.isActive && type.causesMovement && !used.has(type.id) && !atCapacity),
+          )}
+          disabled={disabled}
+          onChange={(next) =>
+            onGroupsChange(groups.map((current) => (current.id === next.id ? next : current)))
+          }
+          onRemove={() => onGroupsChange(groups.filter((current) => current.id !== group.id))}
+        />
+      ))}
       {disabled ? null : (
-        <div className={styles.add}>
+        <Flex vertical gap={8}>
+          <Dropdown
+            menu={{
+              items: [
+                { key: 'single', label: 'Конкретний тип документа', disabled: atCapacity },
+                {
+                  key: 'group',
+                  label: 'Один із переліку',
+                  disabled: used.size > maxBasisDocumentTypes - 2,
+                },
+              ],
+              onClick: ({ key }) => {
+                if (key === 'single') setAdding('single');
+                else
+                  onGroupsChange([
+                    ...groups,
+                    { id: crypto.randomUUID(), name: '', documentTypeIds: [] },
+                  ]);
+              },
+            }}
+          >
+            <Button>Додати підставу</Button>
+          </Dropdown>
+          {adding === 'single' ? (
+            <div className={styles.add}>
+              <Select<string | null>
+                className={styles.addSelect}
+                aria-label="Конкретний тип документа"
+                placeholder="Оберіть тип документа"
+                value={null}
+                showSearch={{ optionFilterProp: 'label' }}
+                options={candidates.map((type) => ({ value: type.id, label: type.name }))}
+                notFoundContent="Немає доступних активних типів"
+                onChange={(id) => {
+                  if (id !== null) {
+                    add(id);
+                    setAdding(null);
+                  }
+                }}
+              />
+              <DocumentTypeQuickCreate
+                onCreated={(created) => {
+                  if (!created.causesMovement) {
+                    notification.warning({
+                      message: 'Тип документа створено, але він не може бути підставою операції',
+                    });
+                    return;
+                  }
+                  add(created.id, (id) => (id === created.id ? created.name : nameOf(id)));
+                  setAdding(null);
+                }}
+              />
+            </div>
+          ) : null}
           {atCapacity ? (
             <Typography.Text type="secondary">
               Досягнуто межі: {maxBasisDocumentTypes} типів документів-підстав
             </Typography.Text>
-          ) : candidates.length === 0 ? (
-            <Typography.Text type="secondary">
-              Немає активних типів документів, які можуть бути підставою операції
-            </Typography.Text>
-          ) : (
-            <Select<string | null>
-              className={styles.addSelect}
-              aria-label="Додати тип документа"
-              placeholder="Додати тип документа"
-              value={null}
-              showSearch={{ optionFilterProp: 'label' }}
-              options={candidates.map((type) => ({ value: type.id, label: type.name }))}
-              onChange={(documentTypeId) => {
-                if (documentTypeId !== null) add(documentTypeId);
-              }}
-            />
-          )}
-          {atCapacity ? null : (
-            <DocumentTypeQuickCreate
-              onCreated={(created) => {
-                if (!created.causesMovement) {
-                  notification.warning({
-                    message: 'Тип документа створено, але він не може бути підставою операції',
-                  });
-                  return;
-                }
-                // The catalog has not refetched yet, so the new type's name comes from the result.
-                add(created.id, (id) => (id === created.id ? created.name : nameOf(id)));
-              }}
-            />
-          )}
-        </div>
+          ) : null}
+        </Flex>
       )}
-      {rules.length === 0 ? null : (
+      {rules.length === 0 && groups.length === 0 ? null : (
         <Card size="small" title="Так виглядатиме в майстрі">
           {/* No element of its own: the editor may sit inside another form. */}
           <Form layout="vertical" component={false} disabled>
-            {rules.map((rule) => (
+            {previewFields.map((preview) => (
               <Form.Item
-                key={rule.documentTypeId}
-                label={typeById.get(rule.documentTypeId)?.name ?? 'Тип документа'}
-                required={rule.required}
+                key={preview.documentTypeId}
+                label={preview.documentTypeName}
+                required={preview.required}
+                extra={preview.explanation}
                 className={styles.previewField}
               >
                 <Select placeholder="Оберіть документ" />
@@ -170,5 +248,91 @@ export function BasisDocumentRulesEditor({
         </Card>
       )}
     </div>
+  );
+}
+
+/** One alternative requirement; form values stay in the controlled editor, search is ephemeral. */
+function AlternativeRuleEditor({
+  group,
+  candidates,
+  disabled,
+  onChange,
+  onRemove,
+}: {
+  readonly group: BasisDocumentGroupRule;
+  readonly candidates: readonly { id: string; name: string; isActive: boolean }[];
+  readonly disabled: boolean;
+  readonly onChange: (group: BasisDocumentGroupRule) => void;
+  readonly onRemove: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  return (
+    <Card
+      size="small"
+      title={<Tag>Один із переліку</Tag>}
+      extra={
+        <Button
+          disabled={disabled}
+          onClick={onRemove}
+          aria-label={`Прибрати перелік «${group.name || 'Без назви'}»`}
+        >
+          Прибрати
+        </Button>
+      }
+    >
+      <Flex vertical gap={12}>
+        <Form.Item label="Назва поля" required style={{ marginBottom: 0 }}>
+          <Input
+            aria-label="Назва поля переліку"
+            value={group.name}
+            maxLength={200}
+            disabled={disabled}
+            onChange={(event) => onChange({ ...group, name: event.target.value })}
+          />
+        </Form.Item>
+        <Typography.Text type="secondary">
+          Потрібен один документ будь-якого з вибраних типів
+        </Typography.Text>
+        <Flex wrap gap={4}>
+          {group.documentTypeIds.map((id) => (
+            <Tag key={id}>{candidates.find((type) => type.id === id)?.name ?? 'Тип документа'}</Tag>
+          ))}
+        </Flex>
+        <Input.Search
+          aria-label={`Пошук типів для «${group.name || 'переліку'}»`}
+          placeholder="Пошук типів документів"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          disabled={disabled}
+        />
+        <Flex vertical gap={8}>
+          {candidates
+            .filter((type) =>
+              type.name.toLocaleLowerCase('uk-UA').includes(query.toLocaleLowerCase('uk-UA')),
+            )
+            .map((type) => (
+              <Checkbox
+                key={type.id}
+                checked={group.documentTypeIds.includes(type.id)}
+                disabled={disabled}
+                onChange={(event) =>
+                  onChange({
+                    ...group,
+                    documentTypeIds: event.target.checked
+                      ? [...group.documentTypeIds, type.id]
+                      : group.documentTypeIds.filter((id) => id !== type.id),
+                  })
+                }
+              >
+                {type.name}
+                {type.isActive ? null : ' · Неактивний'}
+              </Checkbox>
+            ))}
+        </Flex>
+        {group.documentTypeIds.length < 2 ? (
+          <Typography.Text type="warning">Оберіть щонайменше два типи документа</Typography.Text>
+        ) : null}
+      </Flex>
+    </Card>
   );
 }

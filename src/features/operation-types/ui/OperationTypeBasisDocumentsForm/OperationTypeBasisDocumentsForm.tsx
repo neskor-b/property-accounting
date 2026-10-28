@@ -1,6 +1,6 @@
 import { useBlocker } from '@tanstack/react-router';
 import { App as AntdApp, Button, Card, Form, Typography } from 'antd';
-import { FormProvider, useForm } from 'react-hook-form';
+import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { OperationTypeDto } from '../../../../shared/operation-types/contract';
 import { FormActions, formFieldFor } from '../../../../renderer/lib/components';
@@ -27,6 +27,11 @@ function savedRules(operationType: OperationTypeDto): OperationTypeBasisDocument
     operationType.basisDocuments.map((rule) => [rule.documentTypeId, rule.documentTypeName]),
   );
   return {
+    basisDocumentGroups: operationType.basisDocumentGroups.map(({ id, name, documentTypes }) => ({
+      id,
+      name,
+      documentTypeIds: documentTypes.map((type) => type.documentTypeId),
+    })),
     basisDocuments: operationType.basisDocuments
       .map(({ documentTypeId, required }) => ({ documentTypeId, required }))
       .sort((left, right) => compareBasisRules(left, right, (id) => names.get(id) ?? '')),
@@ -55,6 +60,7 @@ export function OperationTypeBasisDocumentsForm({
     isDirty,
     reset: form.reset,
   });
+  const groups = useWatch({ control: form.control, name: 'basisDocumentGroups' });
   const saveFailure = useSaveFailure({
     setError: form.setError,
     message: 'Не вдалося зберегти перелік підстав',
@@ -84,6 +90,7 @@ export function OperationTypeBasisDocumentsForm({
         await setBasisDocuments.mutateAsync({
           operationTypeId: operationType.id,
           basisDocuments: values.basisDocuments,
+          basisDocumentGroups: values.basisDocumentGroups,
         });
       });
     } catch (error) {
@@ -101,12 +108,28 @@ export function OperationTypeBasisDocumentsForm({
           <Field name="basisDocuments" id="operation-type-basis-documents">
             {(field) => (
               <BasisDocumentRulesEditor
+                groups={groups}
+                onGroupsChange={(next) =>
+                  form.setValue(
+                    'basisDocumentGroups',
+                    [...next].map((group) => ({
+                      ...group,
+                      documentTypeIds: [...group.documentTypeIds],
+                    })),
+                    { shouldDirty: true, shouldValidate: true },
+                  )
+                }
                 value={field.value}
                 onChange={field.onChange}
                 disabled={!operationType.isActive}
               />
             )}
           </Field>
+          {form.formState.errors.basisDocumentGroups ? (
+            <Typography.Paragraph type="danger">
+              Перевірте назви переліків і виберіть від двох типів у кожному
+            </Typography.Paragraph>
+          ) : null}
           <FormActions status={isDirty ? 'Є незбережені зміни' : null}>
             <Button disabled={!isDirty} onClick={() => form.reset()}>
               Скасувати

@@ -1,5 +1,5 @@
 import { Col, DatePicker, Input, Row, Select, Typography } from 'antd';
-import { useFormContext, useWatch } from 'react-hook-form';
+import { useFormContext, useWatch, type FieldPath } from 'react-hook-form';
 import { Link } from '@tanstack/react-router';
 import { BasisDocumentFields, keepAllowedChoices } from '../../../documents';
 import { useOperationTypes } from '../../../operation-types';
@@ -44,12 +44,16 @@ export function InitialBalanceFields() {
                     // A document whose type the new list also holds stays; the rest leave the
                     // form and the request. A refusal about the old list no longer applies.
                     const nextType = incoming.find((type) => type.id === next);
-                    clearErrors('basisDocuments');
+                    clearErrors([
+                      'basisDocuments',
+                      'basisDocumentsGroupFields' as FieldPath<InventoryCreateFormInput>,
+                    ]);
                     setValue(
                       'basisDocuments',
                       keepAllowedChoices(
                         getValues('basisDocuments'),
                         nextType?.basisDocuments ?? [],
+                        nextType?.basisDocumentGroups ?? [],
                       ),
                     );
                   }}
@@ -102,6 +106,7 @@ export function InitialBalanceFields() {
             idPrefix="initial-basis"
             operationTypeId={selectedOperationType.id}
             requirements={selectedOperationType.basisDocuments}
+            groups={selectedOperationType.basisDocumentGroups}
             name="basisDocuments"
           />
         </div>

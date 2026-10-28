@@ -24,6 +24,10 @@ export function canPostInitialBalance({
 }): boolean {
   return (
     operationType !== null &&
-    hasRequiredBasisDocuments(operationType.basisDocuments, basisDocuments)
+    hasRequiredBasisDocuments(
+      operationType.basisDocuments,
+      basisDocuments,
+      operationType.basisDocumentGroups,
+    )
   );
 }

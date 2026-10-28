@@ -1,6 +1,7 @@
 import type { FieldPath } from 'react-hook-form';
+import type { OperationTypeBasisDocumentGroupDto } from '../../../shared/operation-types/contract';
 import type { PublicError } from '../../../shared/ipc/result';
-import { basisFailureDocumentTypeIds } from '../../documents';
+import { basisFailureFields } from '../../documents';
 import type { InventoryCreateFormInput } from './inventory-create-schema';
 
 // Which field fixes which refusal of the posting step (§9). Deliberately absent:
@@ -24,10 +25,11 @@ const fieldByFailureCode: Readonly<Record<string, keyof InventoryCreateFormInput
  */
 export function operationSaveFailureField(
   failure: PublicError,
+  groups: readonly OperationTypeBasisDocumentGroupDto[] = [],
 ): FieldPath<InventoryCreateFormInput> | readonly FieldPath<InventoryCreateFormInput>[] | null {
-  const basisTypeIds = basisFailureDocumentTypeIds(failure);
-  if (basisTypeIds !== null) {
-    return basisTypeIds.map((documentTypeId) => `basisDocuments.${documentTypeId}` as const);
+  const basisFields = basisFailureFields(failure, 'basisDocuments', groups);
+  if (basisFields !== null) {
+    return basisFields as readonly FieldPath<InventoryCreateFormInput>[];
   }
   return fieldByFailureCode[failure.code] ?? null;
 }

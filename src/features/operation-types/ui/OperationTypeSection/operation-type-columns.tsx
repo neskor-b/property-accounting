@@ -28,7 +28,12 @@ export const operationTypeColumns: ColumnsType<OperationTypeDto> = [
   {
     title: 'Документи-підстави',
     align: 'left',
-    render: (_, record) => <BasisDocumentsCell basisDocuments={record.basisDocuments} />,
+    render: (_, record) => (
+      <BasisDocumentsCell
+        basisDocuments={record.basisDocuments}
+        groups={record.basisDocumentGroups}
+      />
+    ),
   },
   {
     title: 'Стан',

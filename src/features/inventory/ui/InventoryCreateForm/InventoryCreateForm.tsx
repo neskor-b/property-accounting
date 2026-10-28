@@ -98,7 +98,9 @@ export function InventoryCreateForm({
         );
         return;
       }
-      applyPostingFailure(error.failure, operationSaveFailureField);
+      applyPostingFailure(error.failure, (failure) =>
+        operationSaveFailureField(failure, selectedOperationType?.basisDocumentGroups ?? []),
+      );
     }
   }
 
