@@ -20,7 +20,7 @@ import { InventoryFilterChips } from '../../ui/InventoryFilterChips';
 import { InventoryFilterDrawer } from '../../ui/InventoryFilterDrawer';
 import { InventoryTable } from '../../ui/InventoryTable';
 
-const searchFieldLabel = 'Номенклатурний номер або найменування';
+const searchFieldLabel = 'Номенклатурний номер, інвентарний номер або найменування';
 const exportFailureMessage = 'Не вдалося експортувати перелік майна';
 
 function inventorySearchErrorMessage(error: Error | null): string {

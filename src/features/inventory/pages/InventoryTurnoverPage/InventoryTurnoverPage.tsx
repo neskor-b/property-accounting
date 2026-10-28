@@ -14,7 +14,7 @@ import { InventoryFilterChips } from '../../ui/InventoryFilterChips';
 import { InventoryFilterDrawer } from '../../ui/InventoryFilterDrawer';
 import { InventoryTurnoverTable } from '../../ui/InventoryTurnoverTable';
 
-const searchFieldLabel = 'Номенклатурний номер або найменування';
+const searchFieldLabel = 'Номенклатурний номер, інвентарний номер або найменування';
 const exportFailureMessage = 'Не вдалося експортувати оборотну відомість';
 const dateFormat = 'YYYY-MM-DD';
 
