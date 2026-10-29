@@ -69,6 +69,116 @@ async function rolesOf(f: ReturnType<typeof flow>) {
 }
 
 describe('document templates application flow', () => {
+  it('persists computations, previews current inputs and recalculates untrusted results in DOCX', async () => {
+    const f = flow();
+    await f.manage.import({
+      fileName: 'Розрахунок.docx',
+      bytes: buildDocx(
+        paragraph('Разом: {Разом}') +
+          paragraph('{#Майно}') +
+          paragraph('{Кількість} × {Ціна} = {Вартість}') +
+          paragraph('{/Майно}'),
+      ),
+    });
+    const base = {
+      templateId: 'template-1',
+      kind: 'COMPUTED' as const,
+      attributeId: null,
+      role: null,
+    };
+    expect(
+      await f.manage.setFieldKind({
+        ...base,
+        list: 'Майно',
+        name: 'Вартість',
+        computation: {
+          operation: 'PRODUCT',
+          list: 'Майно',
+          left: 'Кількість',
+          right: 'Ціна',
+          format: 'MONEY',
+        },
+      }),
+    ).toEqual({ ok: true, value: undefined });
+    expect(
+      await f.manage.setFieldKind({
+        ...base,
+        list: null,
+        name: 'Разом',
+        computation: {
+          operation: 'SUM_PRODUCT',
+          list: 'Майно',
+          left: 'Кількість',
+          right: 'Ціна',
+          format: 'MONEY',
+        },
+      }),
+    ).toEqual({ ok: true, value: undefined });
+    const values = {
+      fields: { Разом: '99999' },
+      lists: { Майно: [{ Кількість: '2', Ціна: '125,50', Вартість: '99999' }] },
+    };
+    expect(await f.queries.previewComputations({ templateId: 'template-1', values })).toMatchObject(
+      {
+        ok: true,
+        value: {
+          values: { fields: { Разом: '251,00' }, lists: { Майно: [{ Вартість: '251,00' }] } },
+          issues: [],
+        },
+      },
+    );
+    const result = await f.generate.generate({
+      templateId: 'template-1',
+      values,
+      title: 'Акт',
+      documentId: null,
+      source: null,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.error.message);
+    const file = await f.queries.readFile(result.value.id);
+    if (!file.ok) throw new Error(file.error.message);
+    const xml = new PizZip(file.value.bytes).file('word/document.xml')?.asText();
+    expect(xml).toContain('251,00');
+    expect(xml).not.toContain('99999');
+    expect(await f.queries.getValues(result.value.id)).toMatchObject({
+      ok: true,
+      value: { values: { fields: { Разом: '251,00' } } },
+    });
+    expect(
+      await f.manage.setFieldKind({
+        ...base,
+        list: 'Майно',
+        name: 'Кількість',
+        computation: {
+          operation: 'PRODUCT',
+          list: 'Майно',
+          left: 'Ціна',
+          right: 'Ціна',
+          format: 'NUMBER',
+        },
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'TEMPLATE_COMPUTATION_INVALID' } });
+    expect(
+      await f.manage.setFieldKind({ ...base, list: 'Майно', name: 'Ціна', kind: 'DATE' }),
+    ).toMatchObject({ ok: false, error: { code: 'TEMPLATE_COMPUTATION_INVALID' } });
+    expect(
+      await f.generate.generate({
+        templateId: 'template-1',
+        values: { ...values, lists: { Майно: [{ Кількість: 'abc', Ціна: '1' }] } },
+        title: 'Невірний',
+        documentId: null,
+        source: null,
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'GENERATION_VALUES_INVALID' } });
+    expect(
+      (
+        f.sqlite.prepare('SELECT COUNT(*) AS count FROM generated_documents').get() as {
+          count: number;
+        }
+      ).count,
+    ).toBe(1);
+  });
   it('imports, generates and reads back a tagged docx', async () => {
     const f = flow();
     const source = buildDocx(
@@ -109,9 +219,7 @@ describe('document templates application flow', () => {
 
   it('does not store a document with invalid markup', async () => {
     const f = flow();
-    const countBefore = f.sqlite
-      .prepare('SELECT COUNT(*) AS count FROM document_templates')
-      .get();
+    const countBefore = f.sqlite.prepare('SELECT COUNT(*) AS count FROM document_templates').get();
     expect(
       await f.manage.import({ fileName: 'Акт.docx', bytes: buildDocx(paragraph('{ПІБ')) }),
     ).toMatchObject({

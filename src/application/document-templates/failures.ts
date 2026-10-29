@@ -1,5 +1,6 @@
 import type {
   GenerationValuesError,
+  ComputationFailure,
   TemplateMarkupError,
   TemplateRoleFailure,
 } from '../../domain/document-templates';
@@ -15,6 +16,7 @@ export type TemplateFailure =
   | TemplateMarkupError
   | TemplateRenderError
   | GenerationValuesError
+  | ComputationFailure
   | TemplateRoleFailure
   | {
       code:

@@ -1,3 +1,4 @@
+import { ComputedValue } from './ComputedValue';
 import { Card, Flex, Form, Tag, Typography } from 'antd';
 import { useId } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
@@ -57,13 +58,17 @@ export function GenerationFieldsCard({ fields, settings, onApplyCase }: Props) {
               }
               htmlFor={`${id}-${index}`}
             >
-              <Controller
-                name={`fields.${index}.value`}
-                control={control}
-                render={({ field }) => (
-                  <TemplateValueInput id={`${id}-${index}`} kind={kind} field={field} />
-                )}
-              />
+              {kind === 'COMPUTED' ? (
+                <ComputedValue address={address} id={`${id}-${index}`} />
+              ) : (
+                <Controller
+                  name={`fields.${index}.value`}
+                  control={control}
+                  render={({ field }) => (
+                    <TemplateValueInput id={`${id}-${index}`} kind={kind} field={field} />
+                  )}
+                />
+              )}
             </Form.Item>
           );
         })}

@@ -1,3 +1,4 @@
+import { ComputationProvider, ComputationErrors } from './ComputedValue';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, App as AntdApp, Button, Form } from 'antd';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
@@ -65,13 +66,15 @@ export function GenerationForm({ template, start, onGenerated }: Props) {
 
   return (
     <FormProvider {...methods}>
-      <GenerationFormContent
-        form={form}
-        settings={{ fieldKinds, fieldCases, roles, fieldRoles }}
-        templateId={templateId}
-        documentId={documentId}
-        onGenerated={onGenerated}
-      />
+      <ComputationProvider template={template}>
+        <GenerationFormContent
+          form={form}
+          settings={{ fieldKinds, fieldCases, roles, fieldRoles }}
+          templateId={templateId}
+          documentId={documentId}
+          onGenerated={onGenerated}
+        />
+      </ComputationProvider>
     </FormProvider>
   );
 }
@@ -189,6 +192,7 @@ function GenerationFormContent({
           action={<Button onClick={() => void handleSubmit(submit)()}>Повторити</Button>}
         />
       ) : null}
+      <ComputationErrors />
       <div className={styles.layout}>
         {documentId !== null ? (
           <AutofillSourceBar

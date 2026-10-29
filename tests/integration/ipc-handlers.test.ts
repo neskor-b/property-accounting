@@ -534,6 +534,18 @@ describe('document template IPC boundary', () => {
       { ...valid, kind: 'INVENTORY_NAME', role: { roleId: 'r1' } },
       { ...valid, attributeId: 'a1' },
       { ...valid, kind: 'PERSON_ATTRIBUTE', attributeId: '' },
+      { ...valid, kind: 'COMPUTED' },
+      {
+        ...valid,
+        kind: 'COMPUTED',
+        computation: { operation: 'COUNT', list: 'Майно', format: 'NUMBER', extra: true },
+      },
+      { ...valid, computation: { operation: 'COUNT', list: 'Майно', format: 'NUMBER' } },
+      {
+        ...valid,
+        kind: 'COMPUTED',
+        computation: { operation: 'SUM', list: 'Майно', format: 'NUMBER' },
+      },
     ])
       expect(await handler?.({} as never, request), JSON.stringify(request)).toMatchObject({
         ok: false,
@@ -1491,6 +1503,7 @@ describe('preload accounting API', () => {
       'delete',
       'openOriginal',
       'setFieldKind',
+      'previewComputations',
       'setFieldCase',
       'inflect',
       'createRole',
@@ -2203,6 +2216,15 @@ describe('preload accounting API', () => {
         request: { templateId: 'template-1', documentId: 'document-1' },
       },
       {
+        invoke: () =>
+          api.documentTemplates.previewComputations({
+            templateId: 'template-1',
+            values: { fields: {}, lists: {} },
+          }),
+        channel: documentTemplatesChannels.previewComputations.name,
+        request: { templateId: 'template-1', values: { fields: {}, lists: {} } },
+      },
+      {
         invoke: () => api.documentTemplates.serviceValues({ dates: ['2024-07-17', null] }),
         channel: documentTemplatesChannels.serviceValues.name,
         request: { dates: ['2024-07-17', null] },
@@ -2450,6 +2472,10 @@ function createStubIpcServices(): TestIpcServices {
   });
   return {
     documentTemplateQueries: {
+      previewComputations: async () => ({
+        ok: true as const,
+        value: { values: { fields: {}, lists: {} }, issues: [] },
+      }),
       listTemplates: async () => ({ ok: true as const, value: [] }),
       getTemplate: missingTemplate,
       readOriginal: missingTemplate,
@@ -4353,9 +4379,7 @@ describe('Electron window trust boundary', () => {
     ]) {
       expect(windowOpenHandler?.({ url })).toEqual({ action: 'deny' });
     }
-    await vi.waitFor(() =>
-      expect(openExternal).toHaveBeenCalledExactlyOnceWith(allowedUrl),
-    );
+    await vi.waitFor(() => expect(openExternal).toHaveBeenCalledExactlyOnceWith(allowedUrl));
   });
 
   it('reports an external documentation open failure', async () => {

@@ -22,8 +22,9 @@ export type TemplateFormDto = {
   readonly lists: readonly { readonly name: string; readonly columns: readonly string[] }[];
 };
 export type TemplateFieldKindDto = { readonly list: string | null; readonly name: string } & (
-  | { readonly kind: Exclude<TemplateFieldKind, 'TEXT' | 'PERSON_ATTRIBUTE'> }
+  | { readonly kind: Exclude<TemplateFieldKind, 'TEXT' | 'PERSON_ATTRIBUTE' | 'COMPUTED'> }
   | { readonly kind: 'PERSON_ATTRIBUTE'; readonly attributeId: string }
+  | { readonly kind: 'COMPUTED'; readonly computation: ComputationDto }
 );
 export type TemplateFieldCaseDto = {
   readonly list: string | null;
@@ -165,6 +166,7 @@ export const templateFieldKindSchema = z.enum([
   'INVENTORY_SERVICE_TERM',
   'OPERATION_QUANTITY',
   'PERSON_ATTRIBUTE',
+  'COMPUTED',
 ]);
 export type TemplateFieldKind = z.infer<typeof templateFieldKindSchema>;
 export const grammaticalCaseSchema = z.enum([
@@ -196,12 +198,43 @@ const documentTemplateInflectRequestSchema = z.strictObject({
     .min(1)
     .max(200),
 });
+export const computationSchema = z.discriminatedUnion('operation', [
+  z.strictObject({
+    operation: z.literal('COUNT'),
+    list: z.string().min(1),
+    format: z.enum(['NUMBER', 'QUANTITY', 'MONEY']),
+  }),
+  z.strictObject({
+    operation: z.literal('SUM'),
+    list: z.string().min(1),
+    column: z.string().min(1),
+    format: z.enum(['NUMBER', 'QUANTITY', 'MONEY']),
+  }),
+  z.strictObject({
+    operation: z.enum(['PRODUCT', 'SUM_PRODUCT']),
+    list: z.string().min(1),
+    left: z.string().min(1),
+    right: z.string().min(1),
+    format: z.enum(['NUMBER', 'QUANTITY', 'MONEY']),
+  }),
+]);
+export type ComputationDto = z.infer<typeof computationSchema>;
+export type ComputationPreviewDto = {
+  readonly values: GenerationValuesRequest;
+  readonly issues: readonly {
+    readonly list: string | null;
+    readonly name: string;
+    readonly rowIndex: number | null;
+    readonly message: string;
+  }[];
+};
 const documentTemplateSetFieldKindRequestSchema = z
   .strictObject({
     id: identifierSchema,
     list: z.string().min(1).nullable(),
     name: z.string().min(1),
     kind: templateFieldKindSchema,
+    computation: computationSchema.nullable().optional(),
     attributeId: identifierSchema.nullable(),
     role: z
       .union([
@@ -211,6 +244,12 @@ const documentTemplateSetFieldKindRequestSchema = z
       .nullable(),
   })
   .superRefine((request, context) => {
+    if ((request.kind === 'COMPUTED') !== (request.computation != null))
+      context.addIssue({
+        code: 'custom',
+        path: ['computation'],
+        message: 'computation is set exactly for COMPUTED',
+      });
     // The attribute is required for, and only allowed with, a person attribute field.
     if ((request.kind === 'PERSON_ATTRIBUTE') !== (request.attributeId !== null)) {
       context.addIssue({
@@ -341,6 +380,10 @@ export const documentTemplatesChannels = {
   setFieldKind: defineChannel<void>()({
     name: 'accounting:document-templates:set-field-kind',
     request: documentTemplateSetFieldKindRequestSchema,
+  }),
+  previewComputations: defineChannel<ComputationPreviewDto>()({
+    name: 'accounting:document-templates:preview-computations',
+    request: z.strictObject({ templateId: identifierSchema, values: generationValuesSchema }),
   }),
   setFieldCase: defineChannel<void>()({
     name: 'accounting:document-templates:set-field-case',

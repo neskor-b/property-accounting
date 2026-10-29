@@ -14,6 +14,7 @@ import type { ResponsiblePersonDto } from '../../../shared/responsible-people/co
 export type TemplateFieldAddressDto = Pick<TemplateFieldKindDto, 'list' | 'name'>;
 
 export const fieldKindLabels: Record<TemplateFieldKind, string> = {
+  COMPUTED: 'Обчислюване',
   TEXT: 'Текст',
   DATE: 'Дата',
   RESPONSIBLE_PERSON: 'Відповідальна особа',
@@ -35,7 +36,7 @@ export const fieldKindLabels: Record<TemplateFieldKind, string> = {
 // Groups are separated by dividers in the kind menu. The person group is built from the person
 // attributes, so it is not here: it goes between the first and the second group.
 export const fieldKindGroups: readonly (readonly TemplateFieldKind[])[] = [
-  ['TEXT', 'DATE'],
+  ['TEXT', 'DATE', 'COMPUTED'],
   ['LOCATION', 'ACCOUNTING_BOOK', 'DOCUMENT_REGISTER'],
   [
     'INVENTORY_NAME',

@@ -184,6 +184,18 @@ export const schemaMigrations: readonly SchemaMigration[] = [
       );
 `,
   },
+  {
+    from: 13,
+    sql: `
+  CREATE TABLE document_template_computed_fields (
+    template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
+    list_name TEXT NOT NULL,
+    field_name TEXT NOT NULL,
+    computation_json TEXT NOT NULL CHECK (json_valid(computation_json)),
+    PRIMARY KEY (template_id, list_name, field_name)
+  );
+`,
+  },
 ];
 
 /** Whether a stamp is within the chain: the oldest migratable one up to the current one. */

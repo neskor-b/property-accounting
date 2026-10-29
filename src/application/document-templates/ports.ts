@@ -5,6 +5,7 @@ import type {
 } from '../../shared/document-templates/contract';
 import type { StorageFailure } from '../storage-failure';
 import type {
+  Computation,
   TemplateFieldAddress,
   TemplateFieldCaseSetting,
   TemplateFieldKind,
@@ -58,6 +59,7 @@ export interface TemplateWriter<Transaction> {
       templateId: string;
       address: TemplateFieldAddress;
       kind: TemplateFieldKind;
+      computation?: Computation | null;
       attributeId: string | null;
     },
   ): void;

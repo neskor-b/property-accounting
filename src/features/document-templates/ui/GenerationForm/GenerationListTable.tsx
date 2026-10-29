@@ -1,3 +1,4 @@
+import { ComputedValue, ComputationSourceError } from './ComputedValue';
 import {
   ArrowDownOutlined,
   ArrowUpOutlined,
@@ -234,18 +235,27 @@ export function GenerationListTable({
         render: (_value: unknown, _row: (typeof rows)[number], rowIndex: number) => (
           <div className={styles.markedCell}>
             <div className={styles.cellInput}>
-              <Controller
-                name={`lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}.value`}
-                control={control}
-                render={({ field }) => (
-                  <TemplateValueInput
-                    kind={kind}
-                    variant="filled"
-                    ariaLabel={`${name}, рядок ${rowIndex + 1}, ${column}`}
-                    field={field}
-                  />
-                )}
-              />
+              {kind === 'COMPUTED' ? (
+                <ComputedValue
+                  address={address}
+                  rowIndex={rowIndex}
+                  ariaLabel={`${name}, рядок ${rowIndex + 1}, ${column}`}
+                />
+              ) : (
+                <Controller
+                  name={`lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}.value`}
+                  control={control}
+                  render={({ field }) => (
+                    <TemplateValueInput
+                      kind={kind}
+                      variant="filled"
+                      ariaLabel={`${name}, рядок ${rowIndex + 1}, ${column}`}
+                      field={field}
+                    />
+                  )}
+                />
+              )}
+              <ComputationSourceError address={address} rowIndex={rowIndex} />
             </div>
             <OperationValueTag
               path={listCellPath(listIndex, rowIndex, columnIndex)}

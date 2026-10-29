@@ -1,3 +1,4 @@
+import { computationAt, computationDescription } from '../../model/computed-fields';
 import { Button, Table, Typography } from 'antd';
 import type { DocumentTemplateDetailsDto } from '../../../../shared/document-templates/contract';
 import { usePersonAttributesQuery } from '../../../responsible-people';
@@ -27,6 +28,8 @@ export function FieldSetupTable({
     const address = { list: scope.list, name };
     const kind = fieldKindAt(details.fieldKinds, address);
     let source = kind === 'TEXT' ? 'Ввести вручну' : fieldKindLabels[kind];
+    const computation = computationAt(details.fieldKinds, address);
+    if (computation) source = `Обчислюване → ${computationDescription(computation)}`;
     if (isInventoryKind(kind)) source = `Майно → ${inventorySubstituteLabels[kind]}`;
     if (fieldKindTakesRole(kind)) {
       const role = details.roles.find(

@@ -86,6 +86,7 @@ export class SqliteTemplateWriter implements TemplateWriter<BetterSqlite3.Databa
       templateId: string;
       address: TemplateFieldAddress;
       kind: TemplateFieldKind;
+      computation?: import('../../../domain/document-templates').Computation | null;
       attributeId: string | null;
     },
   ): void {
@@ -111,6 +112,19 @@ export class SqliteTemplateWriter implements TemplateWriter<BetterSqlite3.Databa
         'DELETE FROM document_template_operation_quantity_fields WHERE template_id = ? AND list_name = ? AND field_name = ?',
       )
       .run(templateId, listName, address.name);
+    transaction
+      .prepare(
+        'DELETE FROM document_template_computed_fields WHERE template_id = ? AND list_name = ? AND field_name = ?',
+      )
+      .run(templateId, listName, address.name);
+    if (kind === 'COMPUTED') {
+      transaction
+        .prepare(
+          'INSERT INTO document_template_computed_fields (template_id, list_name, field_name, computation_json) VALUES (?, ?, ?, ?)',
+        )
+        .run(templateId, listName, address.name, JSON.stringify(input.computation));
+      return;
+    }
     if (kind === 'TEXT') return;
     if (kind === 'OPERATION_QUANTITY') {
       transaction

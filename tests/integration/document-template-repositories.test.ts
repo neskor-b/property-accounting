@@ -67,6 +67,33 @@ afterEach(() => {
 });
 
 describe('document template repositories', () => {
+  it('round trips computed settings and removes them when switching to text', () => {
+    const sqlite = database();
+    const repository = new SqliteTemplateWriter(system);
+    const templateId = addTemplate(sqlite);
+    const address = { list: null, name: 'Разом' };
+    const computation = {
+      operation: 'SUM_PRODUCT',
+      list: 'Майно',
+      left: 'Кількість',
+      right: 'Ціна',
+      format: 'MONEY',
+    } as const;
+    repository.saveFieldKind(sqlite, {
+      templateId,
+      address,
+      kind: 'COMPUTED',
+      attributeId: null,
+      computation,
+    });
+    expect(repository.listFieldKinds(sqlite, { templateId })).toContainEqual({
+      ...address,
+      kind: 'COMPUTED',
+      computation,
+    });
+    repository.saveFieldKind(sqlite, { templateId, address, kind: 'TEXT', attributeId: null });
+    expect(repository.listFieldKinds(sqlite, { templateId })).toEqual([]);
+  });
   it('stores source bytes unchanged when the name changes', () => {
     const sqlite = database();
     const repository = new SqliteTemplateWriter(system);

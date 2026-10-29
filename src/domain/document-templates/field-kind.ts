@@ -1,5 +1,6 @@
 import type { IndirectCase } from '../inflection';
 import type { TemplateForm } from './template-form';
+import type { Computation } from './computed-field';
 
 export const templateFieldKinds = [
   'TEXT',
@@ -18,6 +19,7 @@ export const templateFieldKinds = [
   'INVENTORY_SERVICE_TERM',
   'OPERATION_QUANTITY',
   'PERSON_ATTRIBUTE',
+  'COMPUTED',
 ] as const;
 
 export type TemplateFieldKind = (typeof templateFieldKinds)[number];
@@ -28,8 +30,9 @@ export type TemplateFieldAddress = { list: string | null; name: string };
 /** `TEXT` is the absence of a setting, so it is never stored; a person attribute field also carries the attribute it is bound to. */
 export type TemplateFieldKindSetting = TemplateFieldAddress &
   (
-    | { kind: Exclude<TemplateFieldKind, 'TEXT' | 'PERSON_ATTRIBUTE'> }
+    | { kind: Exclude<TemplateFieldKind, 'TEXT' | 'PERSON_ATTRIBUTE' | 'COMPUTED'> }
     | { kind: 'PERSON_ATTRIBUTE'; attributeId: string }
+    | { kind: 'COMPUTED'; computation: Computation }
   );
 
 /** `NOMINATIVE` is the absence of a setting, so it is never stored. */

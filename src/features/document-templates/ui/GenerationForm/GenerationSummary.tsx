@@ -1,3 +1,4 @@
+import { useComputationPreview } from './ComputedValue';
 import { Button, Card, Form, Input, Progress, Typography } from 'antd';
 import { useId } from 'react';
 import { Controller, useFormContext, useFormState, useWatch } from 'react-hook-form';
@@ -18,10 +19,25 @@ export function GenerationSummary({ form, busy }: Props) {
   const id = useId();
   const { control } = useFormContext<GenerationFormValues>();
   const titleError = useFormState({ control, name: 'title' }).errors.title;
-  const completeness = useWatch({
+  const computation = useComputationPreview();
+  const watchedCompleteness = useWatch({
     control,
     compute: (values) => generationCompleteness(form, values),
   });
+  const resolvedComputed = new Set(
+    computation.fieldKinds
+      .filter(
+        (setting) =>
+          setting.kind === 'COMPUTED' &&
+          setting.list === null &&
+          (computation.preview?.values.fields[setting.name] ?? '').trim() !== '',
+      )
+      .map((setting) => setting.name),
+  );
+  const completeness = {
+    ...watchedCompleteness,
+    unfilled: watchedCompleteness.unfilled.filter((name) => !resolvedComputed.has(name)),
+  };
   const filled = completeness.total - completeness.unfilled.length;
   const percent = completeness.total === 0 ? 100 : Math.round((filled / completeness.total) * 100);
   const isComplete = completeness.unfilled.length === 0;
@@ -83,6 +99,11 @@ export function GenerationSummary({ form, busy }: Props) {
           size="large"
           block
           loading={busy !== null}
+          disabled={
+            computation.pending ||
+            computation.error !== null ||
+            (computation.preview?.issues.length ?? 0) > 0
+          }
           aria-describedby={busy === 'APPLYING' ? `${id}-busy` : undefined}
         >
           Сформувати

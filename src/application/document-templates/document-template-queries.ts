@@ -1,9 +1,31 @@
-import { buildTemplateForm, discardUnknownValues, type GenerationValues, type TemplateForm } from '../../domain/document-templates';
+import {
+  computeTemplateValues,
+  validateComputations,
+  validateGenerationValues,
+} from '../../domain/document-templates';
+import {
+  buildTemplateForm,
+  discardUnknownValues,
+  type GenerationValues,
+  type TemplateForm,
+} from '../../domain/document-templates';
 import { err, ok, type Result } from '../../domain/result';
-import type { DocxTemplateEngine, TemplateListSource, TemplateSummary, DocumentTemplateReader, GeneratedDocumentSearch, GeneratedDocumentSummary } from './ports';
+import type {
+  DocxTemplateEngine,
+  TemplateListSource,
+  TemplateSummary,
+  DocumentTemplateReader,
+  GeneratedDocumentSearch,
+  GeneratedDocumentSummary,
+} from './ports';
 import type { TemplateFailure } from './failures';
 import { templateNotFound } from './template-commands';
-import type { DocumentTemplateDetailsDto, GeneratedDocumentValuesDto, TemplateSummaryDto } from '../../shared/document-templates/contract';
+import type {
+  ComputationPreviewDto,
+  DocumentTemplateDetailsDto,
+  GeneratedDocumentValuesDto,
+  TemplateSummaryDto,
+} from '../../shared/document-templates/contract';
 
 function withoutBytes(template: TemplateListSource): TemplateSummary {
   return {
@@ -113,6 +135,32 @@ export class DocumentTemplateQueries {
     });
   }
 
+  public async previewComputations(input: {
+    templateId: string;
+    values: GenerationValues;
+  }): Promise<Result<ComputationPreviewDto, TemplateFailure>> {
+    const template = await this.getTemplate(input.templateId);
+    if (!template.ok) return template;
+    const { form, fieldKinds } = template.value;
+    const configuration = validateComputations({ form, fieldKinds });
+    if (!configuration.ok) return configuration;
+    const values = validateGenerationValues(form, input.values);
+    if (!values.ok) return values;
+    const preview = computeTemplateValues({ form, fieldKinds, values: values.value });
+    return ok({
+      issues: preview.issues,
+      values: {
+        fields: { ...preview.values.fields },
+        lists: Object.fromEntries(
+          Object.entries(preview.values.lists).map(([name, rows]) => [
+            name,
+            rows.map((row) => ({ ...row })),
+          ]),
+        ),
+      },
+    });
+  }
+
   public async readOriginal(
     id: string,
   ): Promise<Result<{ fileName: string; bytes: Uint8Array }, TemplateFailure>> {
@@ -179,7 +227,15 @@ export class DocumentTemplateQueries {
     return ok({
       templateId: template.id,
       discardedLabels: current.discardedLabels,
-      values: { fields: { ...current.values.fields }, lists: Object.fromEntries(Object.entries(current.values.lists).map(([name, rows]) => [name, rows.map((row) => ({ ...row }))])) },
+      values: {
+        fields: { ...current.values.fields },
+        lists: Object.fromEntries(
+          Object.entries(current.values.lists).map(([name, rows]) => [
+            name,
+            rows.map((row) => ({ ...row })),
+          ]),
+        ),
+      },
     });
   }
 }

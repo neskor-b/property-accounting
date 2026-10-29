@@ -91,12 +91,31 @@ export function templateListFieldKinds(
     kind: TemplateFieldKind;
     attributeId: string | null;
   }[];
-  return rows.map((row): TemplateFieldKindSetting => {
+  const standard = rows.map((row): TemplateFieldKindSetting => {
     const address = { list: row.listName === '' ? null : row.listName, name: row.name };
     return row.attributeId === null
-      ? { ...address, kind: row.kind as Exclude<TemplateFieldKind, 'TEXT' | 'PERSON_ATTRIBUTE'> }
+      ? {
+          ...address,
+          kind: row.kind as Exclude<TemplateFieldKind, 'TEXT' | 'PERSON_ATTRIBUTE' | 'COMPUTED'>,
+        }
       : { ...address, kind: 'PERSON_ATTRIBUTE', attributeId: row.attributeId };
   });
+  const computed = transaction
+    .prepare(
+      'SELECT list_name AS listName, field_name AS name, computation_json AS computationJson FROM document_template_computed_fields WHERE template_id = ? ORDER BY list_name, field_name',
+    )
+    .all(input.templateId) as { listName: string; name: string; computationJson: string }[];
+  return [
+    ...standard,
+    ...computed.map((row): TemplateFieldKindSetting => ({
+      list: row.listName === '' ? null : row.listName,
+      name: row.name,
+      kind: 'COMPUTED',
+      computation: JSON.parse(
+        row.computationJson,
+      ) as import('../../../domain/document-templates').Computation,
+    })),
+  ];
 }
 
 /** Reads stored template records without a transaction or failure mapping. */

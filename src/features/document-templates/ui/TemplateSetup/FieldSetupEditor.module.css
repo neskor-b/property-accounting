@@ -46,10 +46,6 @@
     background-color 0.15s;
 }
 
-.sourceTile:last-child {
-  grid-column: 1 / -1;
-}
-
 .sourceTile:hover {
   border-color: var(--ant-color-primary-border);
 }

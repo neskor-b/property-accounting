@@ -331,7 +331,7 @@ describe('schema migrations', () => {
       singles: sqlite.prepare('SELECT * FROM operation_type_document_types').all(),
     };
     createSchema(sqlite);
-    expect(readSchemaStamp(sqlite)).toBe(13);
+    expect(readSchemaStamp(sqlite)).toBe(SCHEMA_STAMP);
     expect({
       counts: counts(sqlite),
       bases: basisRows(),
@@ -434,7 +434,7 @@ describe('schema migrations', () => {
     createSchema(sqlite);
 
     expect(readSchemaStamp(sqlite)).toBe(SCHEMA_STAMP);
-    expect(SCHEMA_STAMP).toBe(13);
+    expect(SCHEMA_STAMP).toBe(14);
     expect({
       attributes: attributeRows(),
       documents: documentRows(),
@@ -472,8 +472,9 @@ describe('schema migrations', () => {
   });
 
   it('supports exactly the stamps the chain brings to the current schema', () => {
-    expect([4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map(isSupportedSchemaStamp)).toEqual([
+    expect([4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(isSupportedSchemaStamp)).toEqual([
       false,
+      true,
       true,
       true,
       true,

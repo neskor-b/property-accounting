@@ -3,6 +3,8 @@ import type { TemplateFailure } from './failures';
 import {
   autofillTargetsOf,
   buildRenderData,
+  validateComputations,
+  computeTemplateValues,
   checkGenerationSource,
   buildTemplateForm,
   validateGenerationValues,
@@ -87,7 +89,21 @@ export class GenerateDocument<Transaction = unknown> {
         if (!form.ok) return form;
         const values = validateGenerationValues(form.value, input.values);
         if (!values.ok) return values;
-        const renderData = buildRenderData(form.value, values.value);
+        const fieldKinds = this.templates.listFieldKinds(transaction, { templateId: template.id });
+        const configuration = validateComputations({ form: form.value, fieldKinds });
+        if (!configuration.ok) return configuration;
+        const computed = computeTemplateValues({
+          form: form.value,
+          fieldKinds,
+          values: values.value,
+        });
+        if (computed.issues.length > 0)
+          return err({
+            code: 'GENERATION_VALUES_INVALID',
+            message: computed.issues[0].message,
+            keys: computed.issues.map((issue) => issue.name),
+          });
+        const renderData = buildRenderData(form.value, computed.values);
         const rendered = this.engine.render(template.sourceBytes, renderData);
         if (!rendered.ok) return rendered;
         if (
@@ -132,7 +148,7 @@ export class GenerateDocument<Transaction = unknown> {
             title,
             fileName,
             fileBytes: rendered.value,
-            inputValuesJson: JSON.stringify(input.values),
+            inputValuesJson: JSON.stringify(computed.values),
           },
         });
         if (validSource) {

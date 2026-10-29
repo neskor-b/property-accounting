@@ -1,3 +1,6 @@
+import { computationSchema } from '../../../../shared/document-templates/contract';
+import { computationAt, computationDescription } from '../../model/computed-fields';
+import { ComputationModal } from './ComputationModal';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Alert,
@@ -12,6 +15,7 @@ import {
   Typography,
 } from 'antd';
 import {
+  CalculatorOutlined,
   BookOutlined,
   CalendarOutlined,
   DatabaseOutlined,
@@ -60,6 +64,7 @@ import { RolesBar } from './RolesBar';
 import styles from './FieldSetupEditor.module.css';
 
 const sourceIcons: Record<FieldTypeChoice, ReactNode> = {
+  COMPUTED: <CalculatorOutlined aria-hidden="true" />,
   TEXT: <FontSizeOutlined aria-hidden="true" />,
   DATE: <CalendarOutlined aria-hidden="true" />,
   PERSON: <UserOutlined aria-hidden="true" />,
@@ -72,6 +77,7 @@ const sourceIcons: Record<FieldTypeChoice, ReactNode> = {
 const schema = z
   .object({
     source: z.enum([
+      'COMPUTED',
       'TEXT',
       'DATE',
       'PERSON',
@@ -80,12 +86,15 @@ const schema = z
       'ACCOUNTING_BOOK',
       'DOCUMENT_REGISTER',
     ]),
+    computation: computationSchema.nullable(),
     roleId: z.string().nullable(),
     personValue: z.string(),
     inventoryKind: z.enum(inventorySubstituteKinds),
     grammaticalCase: z.enum(grammaticalCases),
   })
   .superRefine((values, context) => {
+    if (values.source === 'COMPUTED' && !values.computation)
+      context.addIssue({ code: 'custom', path: ['computation'], message: 'Налаштуйте обчислення' });
     if (values.source === 'PERSON' && !values.roleId)
       context.addIssue({
         code: 'custom',
@@ -114,6 +123,7 @@ export function FieldSetupEditor({
   const attributes = usePersonAttributesQuery();
   const setKind = useTemplateFieldKindMutation(templateId);
   const setCase = useTemplateFieldCaseMutation(templateId);
+  const [configuringComputation, setConfiguringComputation] = useState(false);
   const [creating, setCreating] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const kind = fieldKindAt(details.fieldKinds, address);
@@ -121,6 +131,7 @@ export function FieldSetupEditor({
     resolver: zodResolver(schema),
     defaultValues: {
       source: fieldTypeOf(kind),
+      computation: computationAt(details.fieldKinds, address),
       roleId: fieldRoleIdAt(details.fieldRoles, address),
       personValue: personSubstituteKey(kind, fieldAttributeIdAt(details.fieldKinds, address)),
       inventoryKind:
@@ -133,6 +144,7 @@ export function FieldSetupEditor({
     name: ['source', 'roleId', 'personValue', 'inventoryKind', 'grammaticalCase'],
   });
   const values = { source, roleId, personValue, inventoryKind, grammaticalCase };
+  const computation = useWatch({ control, name: 'computation' });
   const isDirty = formState.isDirty;
   const roles = rolesInScope(details.roles, address.list);
   const selectedRole = roles.find((role) => role.id === values.roleId);
@@ -178,6 +190,7 @@ export function FieldSetupEditor({
       await setKind.mutateAsync({
         ...address,
         kind: nextKind,
+        computation: next.source === 'COMPUTED' ? next.computation : null,
         attributeId: next.source === 'PERSON' ? person.attributeId : null,
         role: next.source === 'PERSON' && next.roleId ? { roleId: next.roleId } : null,
       });
@@ -259,6 +272,27 @@ export function FieldSetupEditor({
             )}
           />
         </Form.Item>
+        {source === 'COMPUTED' ? (
+          <Form.Item
+            label="Обчислення"
+            validateStatus={formState.errors.computation ? 'error' : undefined}
+            help={formState.errors.computation?.message}
+          >
+            <Flex vertical gap={12}>
+              <Typography.Text>
+                {computation
+                  ? computationDescription(computation)
+                  : 'Оберіть операцію та поля, з яких брати числа.'}
+              </Typography.Text>
+              <Button
+                icon={<CalculatorOutlined aria-hidden="true" />}
+                onClick={() => setConfiguringComputation(true)}
+              >
+                {computation ? 'Змінити обчислення' : 'Налаштувати обчислення'}
+              </Button>
+            </Flex>
+          </Form.Item>
+        ) : null}
         {values.source === 'PERSON' ? (
           <div className={styles.settings}>
             <Form.Item
@@ -399,6 +433,18 @@ export function FieldSetupEditor({
           title="Не всі зміни застосовано"
           description="Частину налаштувань могло бути збережено. Повторіть застосування, щоб завершити налаштування поля."
           style={{ marginBottom: 16 }}
+        />
+      ) : null}
+      {configuringComputation ? (
+        <ComputationModal
+          details={details}
+          address={address}
+          initial={computation}
+          onClose={() => setConfiguringComputation(false)}
+          onSave={(next) => {
+            setValue('computation', next, { shouldDirty: true, shouldValidate: true });
+            setConfiguringComputation(false);
+          }}
         />
       ) : null}
       {creating ? (

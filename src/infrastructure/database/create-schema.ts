@@ -8,7 +8,7 @@ import {
 } from './schema-migrations';
 import { seedBuiltInExampleTemplate } from './document-templates/seed-built-in-example-template';
 
-export const SCHEMA_STAMP = 13;
+export const SCHEMA_STAMP = 14;
 
 const inventoryDocumentLinkTables = `
   CREATE TABLE IF NOT EXISTS inventory_document_links (
@@ -160,6 +160,14 @@ const documentTemplateTables = `
   CREATE INDEX IF NOT EXISTS generated_documents_by_document ON generated_documents(document_id);
 
   -- list_name = '' addresses a field outside any list.
+  CREATE TABLE IF NOT EXISTS document_template_computed_fields (
+    template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
+    list_name TEXT NOT NULL,
+    field_name TEXT NOT NULL,
+    computation_json TEXT NOT NULL CHECK (json_valid(computation_json)),
+    PRIMARY KEY (template_id, list_name, field_name)
+  );
+
   CREATE TABLE IF NOT EXISTS document_template_field_kinds (
     template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
     list_name TEXT NOT NULL,

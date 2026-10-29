@@ -57,7 +57,13 @@ export type DocumentTemplatesModule = {
   >;
   readonly queries: Pick<
     DocumentTemplateQueries,
-    'listTemplates' | 'getTemplate' | 'readOriginal' | 'listGenerated' | 'getValues' | 'readFile'
+    | 'previewComputations'
+    | 'listTemplates'
+    | 'getTemplate'
+    | 'readOriginal'
+    | 'listGenerated'
+    | 'getValues'
+    | 'readFile'
   >;
   readonly autofill: Pick<TemplateAutofillQueries, 'forDocument'>;
   readonly serviceValues: Pick<TemplateServiceQueries, 'values'>;
@@ -130,8 +136,21 @@ export function registerDocumentTemplatesIpc(
       return err(fileOpenFailure);
     }
   });
-  handle(documentTemplatesChannels.setFieldKind, ({ id, list, name, kind, attributeId, role }) =>
-    module.templates.setFieldKind({ templateId: id, list, name, kind, attributeId, role }),
+  handle(documentTemplatesChannels.previewComputations, (request) =>
+    module.queries.previewComputations(request),
+  );
+  handle(
+    documentTemplatesChannels.setFieldKind,
+    ({ id, list, name, kind, attributeId, role, computation }) =>
+      module.templates.setFieldKind({
+        templateId: id,
+        list,
+        name,
+        kind,
+        attributeId,
+        role,
+        computation,
+      }),
   );
   handle(documentTemplatesChannels.setFieldCase, ({ id, list, name, grammaticalCase }) =>
     module.templates.setFieldCase({ templateId: id, list, name, grammaticalCase }),

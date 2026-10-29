@@ -164,7 +164,7 @@ export function initialGenerationFormValues(
 
 export function toGenerationValues(
   form: TemplateFormDto,
-  formValues: GenerationFormValues,
+  formValues: Pick<GenerationFormValues, 'fields' | 'lists'>,
 ): GenerationValuesRequest {
   return {
     fields: Object.fromEntries(

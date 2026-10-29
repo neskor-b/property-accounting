@@ -1,5 +1,8 @@
 import {
   buildTemplateForm,
+  validateComputations,
+  type Computation,
+  type TemplateFieldKindSetting,
   checkFieldRole,
   fieldKindHasCase,
   fieldKindTakesRole,
@@ -101,6 +104,7 @@ export class TemplateCommands<Transaction = unknown> {
     list: string | null;
     name: string;
     kind: TemplateFieldKind;
+    computation?: Computation | null;
     attributeId: string | null;
     role: TemplateFieldRoleChoice | null;
   }): Promise<Result<void, TemplateFailure>> {
@@ -120,6 +124,40 @@ export class TemplateCommands<Transaction = unknown> {
         ) {
           return err(personAttributeNotFound);
         }
+        if ((input.kind === 'COMPUTED') !== (input.computation != null))
+          return err({
+            code: 'TEMPLATE_COMPUTATION_INVALID',
+            message: 'Налаштуйте обчислення поля',
+          });
+        const existingKinds = this.repository.listFieldKinds(transaction, {
+          templateId: input.templateId,
+        });
+        const replacement: TemplateFieldKindSetting[] =
+          input.kind === 'TEXT'
+            ? []
+            : input.kind === 'COMPUTED' && input.computation
+              ? [{ ...address, kind: 'COMPUTED', computation: input.computation }]
+              : input.kind === 'PERSON_ATTRIBUTE' && input.attributeId
+                ? [{ ...address, kind: 'PERSON_ATTRIBUTE', attributeId: input.attributeId }]
+                : [
+                    {
+                      ...address,
+                      kind: input.kind as Exclude<
+                        TemplateFieldKind,
+                        'TEXT' | 'PERSON_ATTRIBUTE' | 'COMPUTED'
+                      >,
+                    },
+                  ];
+        const checkedComputations = validateComputations({
+          form: form.value,
+          fieldKinds: [
+            ...existingKinds.filter(
+              (setting) => setting.list !== address.list || setting.name !== address.name,
+            ),
+            ...replacement,
+          ],
+        });
+        if (!checkedComputations.ok) return checkedComputations;
         const roles = this.repository.listRoles(transaction, { templateId: input.templateId });
         let roleId: string | null = null;
         let newRole: { name: string } | null = null;
@@ -159,6 +197,7 @@ export class TemplateCommands<Transaction = unknown> {
           templateId: input.templateId,
           address,
           kind: input.kind,
+          computation: input.computation,
           attributeId: input.attributeId,
         });
         this.repository.saveFieldRole(transaction, {

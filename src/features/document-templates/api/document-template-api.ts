@@ -191,6 +191,8 @@ export function useTemplateFieldKindMutation(templateId: string) {
       readonly list: string | null;
       readonly name: string;
       readonly kind: TemplateFieldKind;
+      readonly computation?:
+        import('../../../shared/document-templates/contract').ComputationDto | null;
       readonly attributeId: string | null;
       readonly role: TemplateFieldRoleChoiceDto | null;
     }) =>

@@ -257,6 +257,7 @@ describe('database schema', () => {
       'document_links',
       'document_registers',
       'document_tags',
+      'document_template_computed_fields',
       'document_template_field_cases',
       'document_template_field_kinds',
       'document_template_field_roles',
@@ -763,7 +764,7 @@ describe('baseline schema', () => {
       INSERT INTO legacy_records VALUES ('retained', 'original');
     `);
     const schema = sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all();
-    expect(SCHEMA_STAMP).toBe(13);
+    expect(SCHEMA_STAMP).toBe(14);
     expect(() => createSchema(sqlite)).toThrow(/несумісн/);
     expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(
       schema,

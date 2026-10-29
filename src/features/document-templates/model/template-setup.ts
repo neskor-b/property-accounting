@@ -9,7 +9,14 @@ import type { ResponsiblePersonDto } from '../../../shared/responsible-people/co
 
 // «Особа» and «Майно» stand for several stored kinds; the second choice («Що підставити») picks the stored one.
 export type FieldTypeChoice =
-  'TEXT' | 'DATE' | 'PERSON' | 'INVENTORY' | 'LOCATION' | 'ACCOUNTING_BOOK' | 'DOCUMENT_REGISTER';
+  | 'COMPUTED'
+  | 'TEXT'
+  | 'DATE'
+  | 'PERSON'
+  | 'INVENTORY'
+  | 'LOCATION'
+  | 'ACCOUNTING_BOOK'
+  | 'DOCUMENT_REGISTER';
 
 export const fieldTypeOptions = [
   {
@@ -17,6 +24,7 @@ export const fieldTypeOptions = [
     options: [
       { value: 'TEXT', label: fieldKindLabels.TEXT },
       { value: 'DATE', label: fieldKindLabels.DATE },
+      { value: 'COMPUTED', label: fieldKindLabels.COMPUTED },
     ],
   },
   { label: 'Особа', options: [{ value: 'PERSON', label: 'Особа' }] },
