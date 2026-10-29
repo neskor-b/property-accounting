@@ -1,5 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { useInventoryAsOfSearchQuery } from '../api/inventory-api';
+import { useInventoryPageSize } from './inventory-page-size';
 import {
   clearedFilterValues,
   filtersAfterClearing,
@@ -12,7 +13,6 @@ import {
 import type { InventorySort } from './useInventorySearch';
 
 const asOfRoute = getRouteApi('/tools/inventory-as-of');
-const inventoryPageSize = 20;
 
 function todayCalendarDate(): string {
   const now = new Date();
@@ -21,15 +21,27 @@ function todayCalendarDate(): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
-/** Route state of the as-of screen: the date, the list's filters, paging and sort. */
+/** Route state of the as-of screen: the date, the list's filters, paging and sort. The page size
+ * is the inventory list's remembered one, not route state. */
 export function useInventoryAsOfSearch() {
   const params = asOfRoute.useSearch();
   const navigate = asOfRoute.useNavigate();
   const asOf = params.asOf ?? todayCalendarDate();
   const filters = inventoryFiltersFromParams(params);
-  const offset = (params.page - 1) * inventoryPageSize;
+  // The same remembered page size as the inventory list, so both tables page alike.
+  const { pageSize, setPageSize } = useInventoryPageSize();
+  const offset = (params.page - 1) * pageSize;
   const search = useInventoryAsOfSearchQuery({
-    ...inventorySearchRequestFrom(params, { offset, limit: inventoryPageSize }),
+    ...inventorySearchRequestFrom(params, { offset, limit: pageSize }),
+    asOf,
+  });
+
+  // The footer's overall count: every card on the same date, without search and filters.
+  const allInventory = useInventoryAsOfSearchQuery({
+    query: '',
+    state: 'ALL',
+    limit: 1,
+    offset: 0,
     asOf,
   });
 
@@ -43,6 +55,7 @@ export function useInventoryAsOfSearch() {
   }
 
   return {
+    allInventory,
     asOf,
     today: todayCalendarDate(),
     /** Writes the date; `undefined` means "today" and leaves the URL clean. */
@@ -81,7 +94,11 @@ export function useInventoryAsOfSearch() {
       }),
     page: params.page,
     setPage: (page: number) => navigate({ search: (current) => ({ ...current, page }) }),
-    pageSize: inventoryPageSize,
+    pageSize,
+    onPageSizeChange: (nextPageSize: number) => {
+      navigate({ search: (current) => ({ ...current, page: 1 }), replace: true });
+      setPageSize(nextPageSize);
+    },
     search,
   };
 }

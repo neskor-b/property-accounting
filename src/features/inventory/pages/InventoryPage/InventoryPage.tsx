@@ -1,4 +1,4 @@
-import { Alert, App as AntdApp, Button, Flex, Space, Typography } from 'antd';
+import { Alert, App as AntdApp, Button, Flex, Space } from 'antd';
 import { FileExcelOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import { failureNotification, RendererError } from '../../../../renderer/lib/invoke-accounting-api';
@@ -18,6 +18,7 @@ import { inventoryColumns } from '../../model/inventory-table-columns';
 import { useInventorySearch } from '../../model/useInventorySearch';
 import { InventoryFilterChips } from '../../ui/InventoryFilterChips';
 import { InventoryFilterDrawer } from '../../ui/InventoryFilterDrawer';
+import { InventoryListFooter } from '../../ui/InventoryListFooter';
 import { InventoryTable } from '../../ui/InventoryTable';
 
 const searchFieldLabel = 'Номенклатурний номер, інвентарний номер або найменування';
@@ -119,26 +120,15 @@ export function InventoryPage() {
         ) : (
           <InventoryTable
             footer={
-              <Flex gap="large" align="center" wrap="wrap" role="status" aria-live="polite">
-                <Typography.Text>
-                  {isSelectionRestricted ? 'За пошуком і фільтрами: ' : 'Усього позицій: '}
-                  <Typography.Text strong>
-                    {search.isFetching ? '…' : (search.data?.total ?? 0).toLocaleString('uk-UA')}
-                  </Typography.Text>
-                </Typography.Text>
-                {isSelectionRestricted && (
-                  <Typography.Text type="secondary">
-                    Усього позицій:{' '}
-                    <Typography.Text strong>
-                      {allInventory.isError
-                        ? 'Не вдалося завантажити'
-                        : allInventory.isFetching
-                          ? '…'
-                          : (allInventory.data?.total ?? 0).toLocaleString('uk-UA')}
-                    </Typography.Text>
-                  </Typography.Text>
-                )}
-              </Flex>
+              <InventoryListFooter
+                selection={{ isFetching: search.isFetching, total: search.data?.total }}
+                overall={{
+                  isFetching: allInventory.isFetching,
+                  isError: allInventory.isError,
+                  total: allInventory.data?.total,
+                }}
+                isRestricted={isSelectionRestricted}
+              />
             }
             items={search.data?.items ?? []}
             loading={search.isFetching}

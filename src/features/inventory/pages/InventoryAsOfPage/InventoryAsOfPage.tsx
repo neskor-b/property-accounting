@@ -13,6 +13,7 @@ import { useInventoryAsOfSearch } from '../../model/useInventoryAsOfSearch';
 import { AsOfContradictionsAlert } from '../../ui/AsOfContradictionsAlert';
 import { InventoryFilterChips } from '../../ui/InventoryFilterChips';
 import { InventoryFilterDrawer } from '../../ui/InventoryFilterDrawer';
+import { InventoryListFooter } from '../../ui/InventoryListFooter';
 import { InventoryTable } from '../../ui/InventoryTable';
 
 const searchFieldLabel = 'Номенклатурний номер, інвентарний номер або найменування';
@@ -25,6 +26,7 @@ function searchErrorMessage(error: Error | null): string {
 export function InventoryAsOfPage() {
   const { notification } = AntdApp.useApp();
   const {
+    allInventory,
     asOf,
     today,
     setAsOf,
@@ -37,6 +39,7 @@ export function InventoryAsOfPage() {
     holderScope,
     page,
     pageSize,
+    onPageSizeChange,
     query,
     search,
     setHolderScope,
@@ -124,10 +127,22 @@ export function InventoryAsOfPage() {
           <Alert type="error" showIcon title={searchErrorMessage(search.error)} />
         ) : (
           <InventoryTable
+            footer={
+              <InventoryListFooter
+                selection={{ isFetching: search.isFetching, total: search.data?.total }}
+                overall={{
+                  isFetching: allInventory.isFetching,
+                  isError: allInventory.isError,
+                  total: allInventory.data?.total,
+                }}
+                isRestricted={query !== '' || hasAppliedFilters}
+              />
+            }
             items={search.data?.items ?? []}
             loading={search.isFetching}
             page={page}
             pageSize={pageSize}
+            onPageSizeChange={onPageSizeChange}
             total={search.data?.total ?? 0}
             onPageChange={setPage}
             sort={sort}
