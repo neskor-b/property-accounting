@@ -1,4 +1,4 @@
-import { useComputationPreview } from './ComputedValue';
+import { ComputationErrors, useComputationPreview } from './ComputedValue';
 import { Button, Card, Form, Input, Progress, Typography } from 'antd';
 import { useId } from 'react';
 import { Controller, useFormContext, useFormState, useWatch } from 'react-hook-form';
@@ -99,15 +99,11 @@ export function GenerationSummary({ form, busy }: Props) {
           size="large"
           block
           loading={busy !== null}
-          disabled={
-            computation.pending ||
-            computation.error !== null ||
-            (computation.preview?.issues.length ?? 0) > 0
-          }
           aria-describedby={busy === 'APPLYING' ? `${id}-busy` : undefined}
         >
           Сформувати
         </Button>
+        <ComputationErrors />
         {busy === 'APPLYING' ? (
           <Typography.Text id={`${id}-busy`} type="secondary">
             Заповнення з операції…

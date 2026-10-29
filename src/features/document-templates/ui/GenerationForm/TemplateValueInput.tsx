@@ -17,12 +17,15 @@ type Props = {
   readonly kind: TemplateFieldKind;
   readonly variant?: 'outlined' | 'filled';
   readonly field: ControllerRenderProps<GenerationFormValues, FormValuePath>;
+  readonly validation?: { readonly message: string; readonly descriptionId: string };
+  readonly onFocus?: () => void;
 };
 
 type InputProps = Omit<Props, 'kind'>;
 
 const autoSize = { minRows: 1, maxRows: 6 } as const;
 
+/** Displays one RHF-owned value and its optional accessible calculation error. */
 export function TemplateValueInput({ kind, ...props }: Props) {
   const referenceKind = referenceKindOf(kind);
   if (referenceKind !== null)
@@ -31,12 +34,16 @@ export function TemplateValueInput({ kind, ...props }: Props) {
   return <PlainValueInput {...props} />;
 }
 
-function PlainValueInput({ id, ariaLabel, variant, field }: InputProps) {
+function PlainValueInput({ id, ariaLabel, variant, field, validation, onFocus }: InputProps) {
   return (
     <Input.TextArea
       id={id}
       aria-label={ariaLabel}
       variant={variant}
+      status={validation ? 'error' : undefined}
+      aria-invalid={validation ? true : undefined}
+      aria-describedby={validation?.descriptionId}
+      onFocus={onFocus}
       autoSize={autoSize}
       {...field}
     />

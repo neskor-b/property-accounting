@@ -1,4 +1,4 @@
-import { ComputedValue, ComputationSourceError } from './ComputedValue';
+import { ComputedValue, ComputationSourceInput } from './ComputedValue';
 import {
   ArrowDownOutlined,
   ArrowUpOutlined,
@@ -35,7 +35,6 @@ import { fillSlotKeyOf, fillSlots, type FillSlot } from '../../model/template-ro
 import { FieldCaseButton } from './FieldCaseButton';
 import { OperationValueTag } from './OperationValueTag';
 import { RolePicker } from './RolePicker';
-import { TemplateValueInput } from './TemplateValueInput';
 import type { FieldInflection, RoleSubject } from './useGenerationInflection';
 import styles from './GenerationForm.module.css';
 import { longTableProps } from '../../../../renderer/lib/long-list';
@@ -81,20 +80,25 @@ export function GenerationListTable({
     control,
     name: `lists.${listIndex}.rows`,
   });
-  const currentRows = useWatch({ control, name: `lists.${listIndex}.rows` });
   const [pickingItems, setPickingItems] = useState(false);
   const kinds = columns.map((column) => fieldKindAt(fieldKinds, { list: name, name: column }));
-  const notice = operationRowsNotice({ columns, kinds, rows: currentRows ?? [] });
-  // While the list holds rows of the current source, a row kept with hand edits is marked apart.
-  const keptRow = (rowIndex: number): boolean => {
-    const row = currentRows?.[rowIndex];
-    return (
-      notice.count !== null &&
-      row !== undefined &&
-      !row.fromOperation &&
-      row.cells.some((cell) => cell.value.trim() !== '')
-    );
-  };
+  // Subscribe to presentation metadata, not cell text: typing belongs to the cell's Controller.
+  const { notice, keptRows } = useWatch({
+    control,
+    name: `lists.${listIndex}.rows`,
+    compute: (currentRows) => {
+      const notice = operationRowsNotice({ columns, kinds, rows: currentRows ?? [] });
+      return {
+        notice,
+        keptRows: (currentRows ?? []).map(
+          (row) =>
+            notice.count !== null &&
+            !row.fromOperation &&
+            row.cells.some((cell) => cell.value.trim() !== ''),
+        ),
+      };
+    },
+  });
 
   // A list with inventory columns takes rows straight from inventory cards.
   const itemsSlot = slots.find((slot) => slot.kind === 'INVENTORY') ?? null;
@@ -163,7 +167,7 @@ export function GenerationListTable({
       align: 'right',
       render: (_value, _row, rowIndex) => (
         <span className={styles.rowNumber}>
-          {keptRow(rowIndex) ? (
+          {keptRows[rowIndex] ? (
             <Tooltip title={manualRowText} trigger={['hover', 'focus']}>
               <span
                 className={styles.originMark}
@@ -242,20 +246,14 @@ export function GenerationListTable({
                   ariaLabel={`${name}, рядок ${rowIndex + 1}, ${column}`}
                 />
               ) : (
-                <Controller
-                  name={`lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}.value`}
-                  control={control}
-                  render={({ field }) => (
-                    <TemplateValueInput
-                      kind={kind}
-                      variant="filled"
-                      ariaLabel={`${name}, рядок ${rowIndex + 1}, ${column}`}
-                      field={field}
-                    />
-                  )}
+                <ComputationSourceInput
+                  path={listCellPath(listIndex, rowIndex, columnIndex)}
+                  address={address}
+                  rowIndex={rowIndex}
+                  kind={kind}
+                  ariaLabel={`${name}, рядок ${rowIndex + 1}, ${column}`}
                 />
               )}
-              <ComputationSourceError address={address} rowIndex={rowIndex} />
             </div>
             <OperationValueTag
               path={listCellPath(listIndex, rowIndex, columnIndex)}

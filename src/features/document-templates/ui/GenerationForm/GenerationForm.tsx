@@ -1,4 +1,4 @@
-import { ComputationProvider, ComputationErrors } from './ComputedValue';
+import { ComputationProvider } from './ComputedValue';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, App as AntdApp, Button, Form } from 'antd';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
@@ -192,7 +192,6 @@ function GenerationFormContent({
           action={<Button onClick={() => void handleSubmit(submit)()}>Повторити</Button>}
         />
       ) : null}
-      <ComputationErrors />
       <div className={styles.layout}>
         {documentId !== null ? (
           <AutofillSourceBar

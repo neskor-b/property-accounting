@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import {
   keepPreviousData,
   queryOptions,
@@ -8,6 +9,8 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query';
 import type {
+  ComputationPreviewDto,
+  DocumentTemplateDetailsDto,
   GeneratedDocumentSearchRequest,
   GenerationSourceRequest,
   GenerationValuesRequest,
@@ -431,5 +434,87 @@ export function useGeneratedDocumentSaveAsMutation() {
         'Не вдалося зберегти сформований документ',
       ),
     meta: { changesData: false },
+  });
+}
+
+/** Keeps previous calculations visible while reading current inputs; selects only results and issues. */
+export function useTemplateComputationQuery({
+  template,
+  values,
+}: {
+  readonly template: DocumentTemplateDetailsDto;
+  readonly values: GenerationValuesRequest;
+}) {
+  const enabled = template.fieldKinds.some((setting) => setting.kind === 'COMPUTED');
+  // Keep only visible calculations: changing unrelated text must not notify every result and cell.
+  const select = useCallback(
+    (preview: ComputationPreviewDto): ComputationPreviewDto => ({
+      issues: preview.issues,
+      values: {
+        fields: Object.fromEntries(
+          template.fieldKinds.flatMap((setting) =>
+            setting.kind === 'COMPUTED' && setting.list === null
+              ? [[setting.name, preview.values.fields[setting.name] ?? '']]
+              : [],
+          ),
+        ),
+        lists: Object.fromEntries(
+          template.form.lists.map((list) => [
+            list.name,
+            (preview.values.lists[list.name] ?? []).map((row) =>
+              Object.fromEntries(
+                template.fieldKinds.flatMap((setting) =>
+                  setting.kind === 'COMPUTED' && setting.list === list.name
+                    ? [[setting.name, row[setting.name] ?? '']]
+                    : [],
+                ),
+              ),
+            ),
+          ]),
+        ),
+      },
+    }),
+    [template.fieldKinds, template.form.lists],
+  );
+  return useQuery({
+    queryKey: [
+      ...templateKeys.detail(template.template.id),
+      'computations',
+      template.fieldKinds,
+      values,
+    ],
+    queryFn: async ({ signal }) => {
+      await waitForComputationInput(signal);
+      return invokeAccountingApi(
+        () =>
+          window.accountingApi.documentTemplates.previewComputations({
+            templateId: template.template.id,
+            values,
+          }),
+        'Не вдалося обчислити значення',
+      );
+    },
+    enabled,
+    select,
+    placeholderData: keepPreviousData,
+    retry: false,
+    gcTime: 0,
+  });
+}
+
+// Cancel short-lived query keys before IPC so rapid typing does not repeatedly parse the DOCX.
+const computationInputPauseMs = 200;
+function waitForComputationInput(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const abort = () => {
+      window.clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener('abort', abort);
+      resolve();
+    }, computationInputPauseMs);
+    signal.addEventListener('abort', abort, { once: true });
+    if (signal.aborted) abort();
   });
 }
