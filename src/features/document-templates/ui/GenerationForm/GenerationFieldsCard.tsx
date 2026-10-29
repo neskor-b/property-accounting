@@ -1,5 +1,5 @@
 import { ComputedValue } from './ComputedValue';
-import { Card, Flex, Form, Tag, Typography } from 'antd';
+import { Card, Form, Tag, Typography } from 'antd';
 import { useId } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
 import { fieldCellPath, type GenerationFormValues } from '../../model/generation-form-schema';
@@ -18,6 +18,7 @@ type Props = {
   readonly onApplyCase: (index: number, field: FieldInflection) => Promise<void>;
 };
 
+/** Shares label tracks across columns; FormField cannot separate arbitrary labels from their controls for this grid. */
 export function GenerationFieldsCard({ fields, settings, onApplyCase }: Props) {
   const id = useId();
   const { control } = useFormContext<GenerationFormValues>();
@@ -39,13 +40,12 @@ export function GenerationFieldsCard({ fields, settings, onApplyCase }: Props) {
           const slotKey = fillSlotKeyOf({ fieldRoles, fieldKinds, list: null, name });
           const slot = slots.find((candidate) => candidate.key === slotKey);
           return (
-            <Form.Item
-              key={index}
-              label={
-                <Flex align="center" gap={4}>
-                  {name}
-                  {slot ? <Tag style={{ marginInlineEnd: 0 }}>{slot.name}</Tag> : null}
-                  <OperationValueTag path={fieldCellPath(index)} />
+            <div key={index} className={styles.fieldCell}>
+              <div className={styles.fieldLabel}>
+                <div className={styles.fieldLabelTitle}>
+                  <label className={styles.fieldName} htmlFor={`${id}-${index}`}>
+                    {name}
+                  </label>
                   {kind === 'TEXT' ? (
                     <FieldCaseButton
                       fieldName={name}
@@ -54,22 +54,26 @@ export function GenerationFieldsCard({ fields, settings, onApplyCase }: Props) {
                       }
                     />
                   ) : null}
-                </Flex>
-              }
-              htmlFor={`${id}-${index}`}
-            >
-              {kind === 'COMPUTED' ? (
-                <ComputedValue address={address} id={`${id}-${index}`} />
-              ) : (
-                <Controller
-                  name={`fields.${index}.value`}
-                  control={control}
-                  render={({ field }) => (
-                    <TemplateValueInput id={`${id}-${index}`} kind={kind} field={field} />
-                  )}
-                />
-              )}
-            </Form.Item>
+                </div>
+                <div className={styles.fieldMetadata}>
+                  {slot ? <Tag className={styles.fieldRole}>{slot.name}</Tag> : null}
+                  <OperationValueTag path={fieldCellPath(index)} />
+                </div>
+              </div>
+              <Form.Item noStyle>
+                {kind === 'COMPUTED' ? (
+                  <ComputedValue address={address} id={`${id}-${index}`} />
+                ) : (
+                  <Controller
+                    name={`fields.${index}.value`}
+                    control={control}
+                    render={({ field }) => (
+                      <TemplateValueInput id={`${id}-${index}`} kind={kind} field={field} />
+                    )}
+                  />
+                )}
+              </Form.Item>
+            </div>
           );
         })}
       </div>
