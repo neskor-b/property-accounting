@@ -230,12 +230,10 @@ export function GenerationListTable({
         key: columnIndex,
         width:
           kind === 'INVENTORY_NAME'
-            ? 300
+            ? 360
             : kind === 'INVENTORY_UNIT'
-              ? 100
-              : kind === 'INVENTORY_PRICE'
-                ? 140
-                : 180,
+              ? 160
+              : 240,
         render: (_value: unknown, _row: (typeof rows)[number], rowIndex: number) => (
           <div className={styles.markedCell}>
             <div className={styles.cellInput}>
