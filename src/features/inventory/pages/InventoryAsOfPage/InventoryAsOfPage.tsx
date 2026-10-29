@@ -2,12 +2,13 @@ import { Alert, App as AntdApp, Button, DatePicker, Flex, Space } from 'antd';
 import dayjs from 'dayjs';
 import { failureNotification, RendererError } from '../../../../renderer/lib/invoke-accounting-api';
 import { useExportedFileNotice } from '../../../../renderer/lib/use-exported-file-notice';
-import { Page, RouteSearchField } from '../../../../renderer/lib/components';
+import { ColumnPicker, Page, RouteSearchField } from '../../../../renderer/lib/components';
 import {
   useExportInventoryAsOfMutation,
   useOpenInventoryExportMutation,
 } from '../../api/inventory-api';
 import { inventoryExportListRequestFrom } from '../../model/inventory-list-filters';
+import { inventoryColumns } from '../../model/inventory-table-columns';
 import { useInventoryAsOfSearch } from '../../model/useInventoryAsOfSearch';
 import { AsOfContradictionsAlert } from '../../ui/AsOfContradictionsAlert';
 import { InventoryFilterChips } from '../../ui/InventoryFilterChips';
@@ -99,11 +100,14 @@ export function InventoryAsOfPage() {
             />
             <RouteSearchField label={searchFieldLabel} routeText={query} onCommit={commitQuery} />
           </Flex>
-          <InventoryFilterDrawer
-            filters={filters}
-            onApply={applyFilters}
-            selection={{ query, context: { kind: 'AS_OF', asOf } }}
-          />
+          <Flex gap="small">
+            <ColumnPicker table={inventoryColumns} />
+            <InventoryFilterDrawer
+              filters={filters}
+              onApply={applyFilters}
+              selection={{ query, context: { kind: 'AS_OF', asOf } }}
+            />
+          </Flex>
         </Flex>
 
         <InventoryFilterChips
