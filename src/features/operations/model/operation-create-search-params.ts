@@ -29,6 +29,9 @@ export const operationCreateSearchParamsSchema = z.object({
   // The action was started from a property card: after posting, the wizard returns to the card `inventoryItemId`
   // (share spec §5.1). The number itself only prefills the line.
   returnToInventory: z.boolean().optional().catch(undefined),
+  // «Повторити операцію» from an operation card: the wizard is filled from that operation (§8.3).
+  // It replaces every other prefill field.
+  repeatOperationId: z.string().min(1).optional().catch(undefined),
 });
 
 export type OperationCreateSearchParams = z.infer<typeof operationCreateSearchParamsSchema>;

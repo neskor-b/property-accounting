@@ -43,6 +43,25 @@ export function operationFormValuesFromCard(card: OperationCardDto): OperationFo
 }
 
 /**
+ * «Повторити операцію» (§8.3): the same type, holders, lines and note as `card`, dated `today` and
+ * without basis documents, which name one business event. Lines keep the quantities and shares of
+ * the original even if the holder no longer has them: the form marks such lines and posting
+ * refuses them by the general balance rules.
+ */
+export function operationFormValuesForRepeat(
+  card: OperationCardDto,
+  today: string,
+  operationTypeId: string,
+): OperationFormInput {
+  return {
+    ...operationFormValuesFromCard(card),
+    operationTypeId,
+    operationDate: today,
+    basisDocuments: {},
+  };
+}
+
+/**
  * Prefill of the wizard from the route (share spec §5.1): an action on a share names the mechanism,
  * the holder, the number, the share and the quantity. The holder becomes the source if the mechanism takes from a source, and
  * the recipient for an intake; without a mechanism it goes nowhere.

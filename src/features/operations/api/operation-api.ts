@@ -64,15 +64,19 @@ export function useOperationJournalQuery(parameters: OperationJournalRequest) {
   });
 }
 
-export function useOperationCardQuery(operationId: string) {
+/** `null` reads nothing: the screen has no operation to show, the query stays idle. */
+export function useOperationCardQuery(operationId: string | null) {
   return useQuery(
     queryOptions({
-      queryKey: operationKeys.detail(operationId),
-      queryFn: (): Promise<OperationCardDto | null> =>
-        invokeAccountingApi(
-          () => window.accountingApi.operations.getCard({ id: operationId }),
-          'Не вдалося завантажити картку операції',
-        ),
+      queryKey: operationKeys.detail(operationId ?? ''),
+      queryFn:
+        operationId === null
+          ? skipToken
+          : (): Promise<OperationCardDto | null> =>
+              invokeAccountingApi(
+                () => window.accountingApi.operations.getCard({ id: operationId }),
+                'Не вдалося завантажити картку операції',
+              ),
     }),
   );
 }

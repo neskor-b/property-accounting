@@ -44,6 +44,10 @@ export function OperationCardPage() {
     to: '/operations/$operationId/edit',
     params: { operationId },
   });
+  const repeatLinkProps = useLinkProps({
+    to: '/operations/new',
+    search: { repeatOperationId: operationId },
+  });
   const card = useOperationCardQuery(operationId);
   const navigate = useNavigate();
   const deleteDraft = useDeleteDraftOperationMutation(operationId);
@@ -123,7 +127,11 @@ export function OperationCardPage() {
         )
       }
       actions={
-        cardOperation && !isPosted ? (
+        cardOperation && isPosted ? (
+          <Button href={repeatLinkProps.href} onClick={repeatLinkProps.onClick}>
+            Повторити операцію
+          </Button>
+        ) : cardOperation ? (
           <>
             <Button href={editLinkProps.href} onClick={editLinkProps.onClick}>
               Редагувати

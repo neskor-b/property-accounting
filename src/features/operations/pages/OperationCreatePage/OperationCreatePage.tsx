@@ -1,7 +1,9 @@
 import { Link } from '@tanstack/react-router';
+import { Alert } from 'antd';
 import { GuidanceAlert, LoadingState, Page } from '../../../../renderer/lib/components';
 import type { MovementPrimitive } from '../../../../shared/operations/movement';
 import { primitiveLabel } from '../../../../renderer/lib/primitive-label';
+import { formatDate } from '../../../../renderer/lib/format-date';
 import type { OperationFormValues } from '../../model/operation-form-schema';
 import { operationPostRequest } from '../../model/operation-post-request';
 import { useOperationCreatePrefill } from '../../model/useOperationCreatePrefill';
@@ -37,6 +39,29 @@ export function OperationCreatePage() {
       title="Створення операції"
       subtitle="Виберіть тип операції, дату, місце та майно. Чернетка не змінює облік."
     >
+      {prefill.repeat.status === 'failed' ? (
+        <Alert type="warning" showIcon title={prefill.repeat.message} />
+      ) : null}
+      {prefill.repeat.status === 'filled' ? (
+        <Alert
+          type="info"
+          showIcon
+          title="Форму заповнено з іншої операції"
+          description={
+            <>
+              Тип, місця, особи, майно й примітку скопійовано з{' '}
+              <Link
+                to="/operations/$operationId"
+                params={{ operationId: prefill.repeat.operationId }}
+              >
+                операції від {formatDate(prefill.repeat.operationDate)}
+              </Link>
+              . Дата — сьогоднішня, документи-підстави оберіть заново. Перевірте кількості: залишки
+              могли змінитися.
+            </>
+          }
+        />
+      ) : null}
       {prefill.missingMechanism === null ? null : (
         <GuidanceAlert
           title={`Немає активного типу операції з механізмом «${primitiveLabel(prefill.missingMechanism)}»`}
@@ -49,7 +74,7 @@ export function OperationCreatePage() {
       )}
       {/* The form reads default values once, so it waits for the types when the type chooses the mechanism. */}
       {prefill.isResolvingType ? (
-        <LoadingState description="Завантаження типів операцій…" />
+        <LoadingState description="Підготовка форми операції…" />
       ) : (
         <OperationForm
           key={prefill.formKey}
