@@ -40,6 +40,6 @@ jobs:
         with:
           name: AssetLedger-windows-x64
           path: |
-            out/make/squirrel.windows/x64/*.exe
+            out/make/wix/x64/*.msi
             out/make/zip/win32/x64/*.zip
           if-no-files-found: error
