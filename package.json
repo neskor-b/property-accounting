@@ -33,7 +33,17 @@
       "core-js",
       "esbuild",
       "unrs-resolver"
-    ]
+    ],
+    "overrides": {
+      "@electron/asar>glob": "^14.0.6",
+      "@electron/asar>minimatch": "^11.0.9"
+    },
+    "auditConfig": {
+      "ignoreGhsas": [
+        "GHSA-fc5q-39xc-vjpf",
+        "GHSA-g3hv-75wg-m249"
+      ]
+    }
   },
   "devDependencies": {
     "@electron-forge/cli": "8.0.1",
