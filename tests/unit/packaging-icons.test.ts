@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { MakerWix } from '@electron-forge/maker-wix';
+import { MakerSquirrel } from '@electron-forge/maker-squirrel';
 import { AutoUnpackNativesPlugin } from '@electron-forge/plugin-auto-unpack-natives';
 import { describe, expect, it } from 'vitest';
 import forgeConfig from '../../forge.config';
@@ -22,20 +22,14 @@ describe('desktop packaging icons', () => {
     expect(windowsIcon.readUInt16LE(4)).toBeGreaterThanOrEqual(7);
   });
 
-  it('configures the Windows MSI as a wizard with a directory choice and the setup icon', async () => {
-    const wixMaker = forgeConfig.makers?.find(
-      (maker): maker is MakerWix => maker instanceof MakerWix,
+  it('uses the Windows icon for the Squirrel setup executable', async () => {
+    const squirrelMaker = forgeConfig.makers?.find(
+      (maker): maker is MakerSquirrel => maker instanceof MakerSquirrel,
     );
 
-    expect(wixMaker).toBeDefined();
-    await wixMaker?.prepareConfig('x64');
-    expect(wixMaker?.config).toMatchObject({
-      icon: path.resolve('assets/app-icon.ico'),
-      language: 1058,
-      defaultInstallMode: 'perUser',
-      ui: { chooseDirectory: true },
-    });
-    expect(wixMaker?.config.upgradeCode).toMatch(/^[0-9A-F-]{36}$/);
+    expect(squirrelMaker).toBeDefined();
+    await squirrelMaker?.prepareConfig('x64');
+    expect(squirrelMaker?.config).toMatchObject({ setupIcon: 'assets/app-icon.ico' });
   });
 });
 

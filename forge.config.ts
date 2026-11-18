@@ -1,12 +1,11 @@
 import type { ForgeConfig } from '@electron-forge/shared-types';
-import { MakerWix } from '@electron-forge/maker-wix';
+import { MakerSquirrel } from '@electron-forge/maker-squirrel';
 import { MakerZIP } from '@electron-forge/maker-zip';
 import { AutoUnpackNativesPlugin } from '@electron-forge/plugin-auto-unpack-natives';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { FuseV1Options, FuseVersion } from '@electron/fuses';
 import { createRequire } from 'node:module';
-import path from 'node:path';
 
 const { generateNotices } = createRequire(import.meta.url)(
   './tools/generate-third-party-notices.cjs',
@@ -47,22 +46,7 @@ const config: ForgeConfig = {
   },
   rebuildConfig: {},
   makers: [
-    new MakerWix(
-      {
-        // Fixed so that a newer MSI upgrades an installed copy instead of installing beside it.
-        upgradeCode: 'DCD56126-1A9F-4410-AF20-F76F79DEF0AB',
-        language: 1058,
-        cultures: 'uk-UA',
-        name: 'AssetLedger',
-        shortcutName: 'AssetLedger',
-        programFilesFolderName: 'AssetLedger',
-        icon: path.resolve('assets/app-icon.ico'),
-        // Per-user install into %LOCALAPPDATA%\Programs: no administrator rights, as before.
-        defaultInstallMode: 'perUser',
-        ui: { chooseDirectory: true },
-      },
-      ['win32'],
-    ),
+    new MakerSquirrel({ setupIcon: 'assets/app-icon.ico' }, ['win32']),
     new MakerZIP({}, ['darwin', 'win32']),
   ],
   plugins: [

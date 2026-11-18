@@ -43,12 +43,12 @@ jobs:
 
           $files = @(
             Get-ChildItem "out/make" -Recurse -File |
-              Where-Object { $_.Extension -eq ".msi" } |
+              Where-Object { $_.Extension -eq ".exe" } |
               Select-Object -ExpandProperty FullName
           )
 
           if ($files.Count -eq 0) {
-            throw "No Windows MSI found in out/make"
+            throw "No Windows EXE found in out/make"
           }
 
           gh release create $tag `

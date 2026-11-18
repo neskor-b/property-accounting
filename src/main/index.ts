@@ -1,5 +1,11 @@
 import { app, BrowserWindow } from 'electron';
+import started from 'electron-squirrel-startup';
 import { disposeApplication, startApplication } from './composition-root';
+
+// Handle creating/removing shortcuts on Windows when installing/uninstalling.
+if (started) {
+  app.quit();
+}
 
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
