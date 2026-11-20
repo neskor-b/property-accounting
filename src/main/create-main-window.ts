@@ -68,8 +68,7 @@ export function configureWindowSecurity(
   applicationUrl: string,
   externalLinks: ExternalLinks = {
     openExternal: (url) => shell.openExternal(url),
-    reportFailure: (error) =>
-      console.error('Не вдалося відкрити зовнішнє посилання', error),
+    reportFailure: (error) => console.error('Не вдалося відкрити зовнішнє посилання', error),
   },
 ): void {
   const guardNavigation = (event: Electron.Event, navigationUrl: string): void => {

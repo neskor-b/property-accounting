@@ -18,7 +18,8 @@ import { readMergeSources } from './read-merge-sources';
  * transaction, so a decision that no longer fits is refused. After the rows are
  * applied `balances` is rebuilt from the journal and every reference is checked;
  * any failure there is `MERGE_RESULT_INVALID` and the transaction rolls back,
- * leaving the database as it was.
+ * leaving the database as it was. A merge with nothing to apply writes nothing, not even
+ * the balances rebuild, and reports `balances: null`.
  */
 export class MergeBackups<Transaction> {
   private readonly transactions: TransactionRunner<Transaction>;
@@ -82,6 +83,15 @@ export class MergeBackups<Transaction> {
     const resolved = resolveMerge({ descriptors, sources, plan, decisions });
     if (!resolved.ok) {
       return err(decisionFailure(resolved.error));
+    }
+
+    const { writes, deletes, aliases } = resolved.value;
+    if (writes.length === 0 && deletes.length === 0 && aliases.length === 0) {
+      return ok({
+        ...resolved.value.summary,
+        warnings: resolved.value.warnings.map(toMergeWarningDto),
+        balances: null,
+      });
     }
 
     try {

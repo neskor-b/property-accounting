@@ -18,6 +18,8 @@ export type ModuleContext = {
     /** `suggestedDirectory` is the folder the dialog opens in; `null` means the documents folder. */
     readonly chooseBackupDestination: (suggestedDirectory: string | null) => Promise<string | null>;
     readonly chooseBackupSource: () => Promise<string | null>;
+    /** The `.pabak` files the user picked to merge, or `null` when the dialog was dismissed. */
+    readonly chooseMergeSources: () => Promise<readonly string[] | null>;
     readonly chooseExportDestination: (suggestedFileName: string) => Promise<string | null>;
     readonly chooseTemplateSource: () => Promise<{ fileName: string; bytes: Uint8Array } | null>;
     readonly chooseGeneratedDestination: (suggestedFileName: string) => Promise<string | null>;

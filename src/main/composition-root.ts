@@ -3,6 +3,7 @@ import { createHomeModule, registerHomeIpc } from './modules/home';
 import { createExcelImportModule, registerExcelImportIpc } from './modules/excel-import';
 import { createLabelsModule, registerLabelsIpc } from './modules/labels';
 import { createDataModule, registerDataIpc } from './modules/data';
+import { createDataMergeModule, registerDataMergeIpc } from './modules/data-merge';
 import { createOperationsModule, registerOperationsIpc } from './modules/operations';
 import { localCalendarDate } from '../infrastructure/local-calendar-date';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -158,6 +159,17 @@ function nativeDialogs(): ModuleContext['dialogs'] {
       });
       return chosen.canceled || chosen.filePaths.length === 0 ? null : chosen.filePaths[0];
     },
+    chooseMergeSources: async () => {
+      if (mainWindow === undefined) {
+        return null;
+      }
+      const chosen = await dialog.showOpenDialog(mainWindow, {
+        title: 'Обрати копії для обʼєднання',
+        properties: ['openFile', 'multiSelections'],
+        filters: [{ name: 'Резервна копія обліку майна', extensions: [BACKUP_FILE_EXTENSION] }],
+      });
+      return chosen.canceled || chosen.filePaths.length === 0 ? null : chosen.filePaths;
+    },
     chooseTemplateSource: async () => {
       if (mainWindow === undefined) return null;
       const chosen = await dialog.showOpenDialog(mainWindow, {
@@ -249,6 +261,7 @@ function registerApplicationHandlers(context: DatabaseContext): void {
   registerOperationsIpc(handle, operations);
   registerHomeIpc(handle, createHomeModule(moduleContext));
   registerDataIpc(handle, createDataModule(moduleContext, { operations: operations.commands }));
+  registerDataMergeIpc(handle, createDataMergeModule(moduleContext));
   registerDocumentsIpc(handle, createDocumentsModule(moduleContext));
   const inventory = createInventoryModule(moduleContext);
   registerInventoryIpc(handle, inventory);

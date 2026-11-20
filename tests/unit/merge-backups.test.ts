@@ -55,6 +55,20 @@ describe('MergeBackups', () => {
     expect(transactions.calls.runs).toBe(1);
   });
 
+  it('a merge with nothing to apply neither writes nor rebuilds and reports no balances', async () => {
+    const identical = { locations: [location('L1')] };
+    const { merge, store, balances } = setup({ working: identical, copy: identical });
+
+    const result = await merge.execute({ sources: [source], decisions: [] });
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: { added: 0, replaced: 0, aliased: 0, identical: 1, balances: null },
+    });
+    expect(store.applied).toEqual([]);
+    expect(balances.rebuilds).toBe(0);
+  });
+
   it('the receipt carries the rebuilt balances check', async () => {
     const { merge } = setup({});
 

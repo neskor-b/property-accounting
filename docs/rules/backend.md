@@ -40,7 +40,7 @@ A feature owns one or more `AccountingApi` namespaces, and a namespace belongs t
 
 | Folder                                                                                     | Namespaces                                                                                |
 | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `locations`, `responsible-people`, `references`, `operations`, `documents`, `data`, `home` | the same name, camel-cased                                                                |
+| `locations`, `responsible-people`, `references`, `operations`, `documents`, `data`, `data-merge`, `home` | the same name, camel-cased                                                                |
 | `operation-types`, `document-types`                                                        | `operationTypes`, `documentTypes`                                                         |
 | `inventory`                                                                                | `inventory` (with export and attached documents)                                          |
 | `data-quality`                                                                             | `dataQuality`                                                                             |
@@ -80,7 +80,7 @@ Rigor follows the cost of a bug. Tiers are assigned by explicit module list, nev
 
 | Tier                                | Modules                                                                                                                                                                                                     | Required                                                                                                                              |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| **1 — Accounting core**             | `domain/*`, `application/operations/*`, write paths in `application/inventory/*`                                                                                                                            | Pure functions, zero I/O, persistence behind ports, exhaustive tests. Every rule in specification §4 has a named test                 |
+| **1 — Accounting core**             | `domain/*`, `application/operations/*`, `application/data-merge/*`, write paths in `application/inventory/*`                                                                                                | Pure functions, zero I/O, persistence behind ports, exhaustive tests. Every rule in specification §4 has a named test                 |
 | **2 — Documents and configuration** | the rest of `application/<f>/*`: `documents`, `document-types`, `document-templates`, `operation-types`, `data`, `record-tags`, `responsible-people`, `locations`, `references/reference-deletion-commands.ts`, the export and read parts of `inventory` | Use case plus repository, owned transaction, typed `Result`. Tests cover rules, not CRUD plumbing                                     |
 | **3 — Simple reference data**       | `application/references/*` except deletion                                                                                                                                                                                | Validate and persist. No domain entities, no port interface; call a concrete repository module directly. One test per validation rule |
 
@@ -109,6 +109,7 @@ The single most important structural fact about this system: it is a journal wit
 - Repositories never open a transaction; they accept an existing handle.
 - A use case never calls another use case that opens its own transaction. Extract the shared part into a function that runs inside the caller's transaction.
 - One business operation is one transaction. Partial state never becomes observable — not to another read, not to the renderer.
+- A `work` that returns a failure `Result` rolls its transaction back (`TransactionRunner`); only a returned value commits. A use case may therefore write first and verify after, as `MergeBackups` does.
 
 ## 5. Reads and writes
 

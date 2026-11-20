@@ -75,7 +75,8 @@ export type MergeReceiptDto = {
   readonly aliased: number;
   readonly identical: number;
   readonly warnings: readonly MergeWarningDto[];
-  readonly balances: BalanceCheckDto;
+  /** `null` when nothing was applied, so `balances` was not rebuilt. */
+  readonly balances: BalanceCheckDto | null;
 };
 
 const identifierSchema = z.string().min(1).max(4096);
