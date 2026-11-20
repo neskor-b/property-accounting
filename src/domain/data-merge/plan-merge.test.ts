@@ -37,17 +37,24 @@ function location(id: string, name = id, updatedAt = '2026-01-01'): MergeRow {
 }
 
 function versionsConflicts(plan: ReturnType<typeof planMerge>): VersionsConflict[] {
-  return plan.conflicts.filter((conflict): conflict is VersionsConflict => conflict.kind === 'VERSIONS');
+  return plan.conflicts.filter(
+    (conflict): conflict is VersionsConflict => conflict.kind === 'VERSIONS',
+  );
 }
 
 describe('planMerge — new, identical and diverging aggregates', () => {
   it('agg only in one copy is fresh and produces no conflict', () => {
     const plan = planMerge({
       descriptors: [locations],
-      sources: [source(WORKING_SOURCE, { locations: [] }), source('a.pabak', { locations: [location('L1')] })],
+      sources: [
+        source(WORKING_SOURCE, { locations: [] }),
+        source('a.pabak', { locations: [location('L1')] }),
+      ],
     });
     expect(plan.conflicts).toEqual([]);
-    expect(plan.perSource).toEqual([{ sourceId: 'a.pabak', fresh: 1, identical: 0, conflicting: 0 }]);
+    expect(plan.perSource).toEqual([
+      { sourceId: 'a.pabak', fresh: 1, identical: 0, conflicting: 0 },
+    ]);
   });
 
   it('agg identical in working and copies is identical', () => {
@@ -80,8 +87,13 @@ describe('planMerge — new, identical and diverging aggregates', () => {
       differingColumns: ['name'],
       childrenDiffer: false,
     });
-    expect(conflict!.versions.map((version) => version.sourceIds)).toEqual([['WORKING'], ['a.pabak']]);
-    expect(plan.perSource).toEqual([{ sourceId: 'a.pabak', fresh: 0, identical: 0, conflicting: 1 }]);
+    expect(conflict!.versions.map((version) => version.sourceIds)).toEqual([
+      ['WORKING'],
+      ['a.pabak'],
+    ]);
+    expect(plan.perSource).toEqual([
+      { sourceId: 'a.pabak', fresh: 0, identical: 0, conflicting: 1 },
+    ]);
   });
 
   it('three sources two identical one different yields two versions', () => {
@@ -122,7 +134,11 @@ describe('planMerge — new, identical and diverging aggregates', () => {
     const same = { locations: [location('L1')] };
     const plan = planMerge({
       descriptors: [locations],
-      sources: [source(WORKING_SOURCE, { locations: [] }), source('a.pabak', same), source('b.pabak', same)],
+      sources: [
+        source(WORKING_SOURCE, { locations: [] }),
+        source('a.pabak', same),
+        source('b.pabak', same),
+      ],
     });
     expect(plan.conflicts).toEqual([]);
     expect(plan.perSource.map((entry) => entry.fresh)).toEqual([1, 1]);
@@ -217,7 +233,9 @@ describe('planMerge — new, identical and diverging aggregates', () => {
     });
     const conflicts = versionsConflicts(plan);
     expect(conflicts.map((conflict) => conflict.ref.id)).toEqual(['O2']);
-    expect(plan.perSource).toEqual([{ sourceId: 'a.pabak', fresh: 0, identical: 1, conflicting: 1 }]);
+    expect(plan.perSource).toEqual([
+      { sourceId: 'a.pabak', fresh: 0, identical: 1, conflicting: 1 },
+    ]);
   });
 
   it('result is identical for any order of sources', () => {
@@ -244,16 +262,23 @@ describe('planMerge — new, identical and diverging aggregates', () => {
       sources: [source(WORKING_SOURCE, rows), source('a.pabak', rows)],
     });
     expect(plan.conflicts).toEqual([]);
-    expect(plan.perSource).toEqual([{ sourceId: 'a.pabak', fresh: 0, identical: 2, conflicting: 0 }]);
+    expect(plan.perSource).toEqual([
+      { sourceId: 'a.pabak', fresh: 0, identical: 2, conflicting: 0 },
+    ]);
   });
 
   it('ignores aggregates that only the working database holds', () => {
     const plan = planMerge({
       descriptors: [locations],
-      sources: [source(WORKING_SOURCE, { locations: [location('L1')] }), source('a.pabak', { locations: [] })],
+      sources: [
+        source(WORKING_SOURCE, { locations: [location('L1')] }),
+        source('a.pabak', { locations: [] }),
+      ],
     });
     expect(plan.conflicts).toEqual([]);
-    expect(plan.perSource).toEqual([{ sourceId: 'a.pabak', fresh: 0, identical: 0, conflicting: 0 }]);
+    expect(plan.perSource).toEqual([
+      { sourceId: 'a.pabak', fresh: 0, identical: 0, conflicting: 0 },
+    ]);
   });
 });
 
@@ -275,11 +300,18 @@ const documents: AggregateDescriptor = {
 };
 
 function item(id: string, nomenclature: string, inventoryNumber: string | null = null): MergeRow {
-  return { id, nomenclature_number: nomenclature, inventory_number: inventoryNumber, updated_at: '2026-01-01' };
+  return {
+    id,
+    nomenclature_number: nomenclature,
+    inventory_number: inventoryNumber,
+    updated_at: '2026-01-01',
+  };
 }
 
 function uniqueConflicts(plan: ReturnType<typeof planMerge>): UniqueKeyConflict[] {
-  return plan.conflicts.filter((conflict): conflict is UniqueKeyConflict => conflict.kind === 'UNIQUE_KEY');
+  return plan.conflicts.filter(
+    (conflict): conflict is UniqueKeyConflict => conflict.kind === 'UNIQUE_KEY',
+  );
 }
 
 describe('planMerge — unique key collisions and warnings', () => {
@@ -389,7 +421,9 @@ describe('planMerge — unique key collisions and warnings', () => {
       descriptors: [documents],
       sources: [
         source(WORKING_SOURCE, {
-          documents: [{ id: 'D1', document_type_id: 'T1', number: '7', document_date: '2026-05-01' }],
+          documents: [
+            { id: 'D1', document_type_id: 'T1', number: '7', document_date: '2026-05-01' },
+          ],
         }),
         source('a.pabak', {
           documents: [
@@ -409,6 +443,10 @@ describe('planMerge — unique key collisions and warnings', () => {
     const forward = planMerge({ descriptors: [inventoryItems], sources: [working, a, b] });
     const backward = planMerge({ descriptors: [inventoryItems], sources: [b, a, working] });
     expect(backward).toEqual(forward);
-    expect(uniqueConflicts(forward)[0]!.members.map((member) => member.ref.id)).toEqual(['C1', 'C2', 'W1']);
+    expect(uniqueConflicts(forward)[0]!.members.map((member) => member.ref.id)).toEqual([
+      'C1',
+      'C2',
+      'W1',
+    ]);
   });
 });

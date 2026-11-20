@@ -21,8 +21,14 @@ describe('fingerprintAggregate', () => {
   });
 
   it('differs when a child row differs', () => {
-    const base = { locations: [{ id: 'a' }], location_person_assignments: [{ location_id: 'a', person_id: 'p1' }] };
-    const changed = { locations: [{ id: 'a' }], location_person_assignments: [{ location_id: 'a', person_id: 'p2' }] };
+    const base = {
+      locations: [{ id: 'a' }],
+      location_person_assignments: [{ location_id: 'a', person_id: 'p1' }],
+    };
+    const changed = {
+      locations: [{ id: 'a' }],
+      location_person_assignments: [{ location_id: 'a', person_id: 'p2' }],
+    };
     expect(fingerprintAggregate(base)).not.toBe(fingerprintAggregate(changed));
   });
 

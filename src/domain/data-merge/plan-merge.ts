@@ -45,7 +45,10 @@ export type UniqueKeyConflict = {
   readonly keyName: string;
   readonly values: readonly SqlValue[];
   /** At least two different ids, sorted by id. */
-  readonly members: readonly { readonly ref: AggregateRef; readonly versions: readonly AggregateVersion[] }[];
+  readonly members: readonly {
+    readonly ref: AggregateRef;
+    readonly versions: readonly AggregateVersion[];
+  }[];
 };
 
 export type MergeConflict = VersionsConflict | UniqueKeyConflict;
@@ -94,7 +97,9 @@ export function planMerge(input: {
       sourceId: source.id,
       aggregates: collectAggregates(descriptor, source),
     }));
-    const ids = [...new Set(held.flatMap((entry) => [...entry.aggregates.keys()]))].sort(compareText);
+    const ids = [...new Set(held.flatMap((entry) => [...entry.aggregates.keys()]))].sort(
+      compareText,
+    );
     const versionsById = new Map<string, readonly AggregateVersion[]>();
 
     for (const id of ids) {
@@ -107,7 +112,9 @@ export function planMerge(input: {
         .sort((left, right) => compareText(left.sourceId, right.sourceId));
       const versions = groupVersions(holders);
       versionsById.set(id, versions);
-      const workingFingerprint = holders.find((holder) => holder.sourceId === WORKING_SOURCE)?.fingerprint;
+      const workingFingerprint = holders.find(
+        (holder) => holder.sourceId === WORKING_SOURCE,
+      )?.fingerprint;
 
       for (const holder of holders) {
         const tally = tallies.get(holder.sourceId);
@@ -229,12 +236,12 @@ function versionsConflict(
   const columns = [...new Set(rootRows.flatMap((row) => Object.keys(row)))].sort();
   const differingColumns = columns.filter(
     (column) =>
-      new Set(
-        rootRows.map((row) => (column in row ? fingerprintValue(row[column]!) : 'missing')),
-      ).size > 1,
+      new Set(rootRows.map((row) => (column in row ? fingerprintValue(row[column]!) : 'missing')))
+        .size > 1,
   );
   const childrenDiffer =
-    new Set(versions.map((version) => fingerprintAggregate(withoutRoot(version.rows, root)))).size > 1;
+    new Set(versions.map((version) => fingerprintAggregate(withoutRoot(version.rows, root)))).size >
+    1;
 
   return {
     kind: 'VERSIONS',
@@ -320,7 +327,11 @@ function duplicateDocumentWarnings(
       if (row['number'] === null || row['number'] === undefined) {
         continue;
       }
-      const identity = JSON.stringify([row['document_type_id'], row['number'], row['document_date']]);
+      const identity = JSON.stringify([
+        row['document_type_id'],
+        row['number'],
+        row['document_date'],
+      ]);
       const ids = idsByIdentity.get(identity) ?? new Set<string>();
       ids.add(id);
       idsByIdentity.set(identity, ids);
@@ -329,7 +340,9 @@ function duplicateDocumentWarnings(
   const warnings: MergeWarning[] = [];
   for (const ids of idsByIdentity.values()) {
     const touchedByCopy = [...ids].some((id) =>
-      versionsById.get(id)!.some((version) => version.sourceIds.some((sourceId) => sourceId !== WORKING_SOURCE)),
+      versionsById
+        .get(id)!
+        .some((version) => version.sourceIds.some((sourceId) => sourceId !== WORKING_SOURCE)),
     );
     if (ids.size > 1 && touchedByCopy) {
       warnings.push({
