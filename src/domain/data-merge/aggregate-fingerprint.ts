@@ -13,6 +13,11 @@ export function fingerprintAggregate(rows: MergeRows): string {
   return JSON.stringify(tables);
 }
 
+/** Canonical text of one value; two values are the same exactly when their texts are equal. */
+export function fingerprintValue(value: SqlValue): string {
+  return JSON.stringify(canonicalValue(value));
+}
+
 function canonicalRow(row: MergeRow): string {
   const cells = Object.keys(row)
     .sort()
