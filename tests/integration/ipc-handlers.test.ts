@@ -1,5 +1,6 @@
 import { homeChannels } from '../../src/shared/home/contract';
 import { dataQualityChannels } from '../../src/shared/data-quality/contract';
+import { dataMergeChannels } from '../../src/shared/data-merge/contract';
 import { labelsChannels } from '../../src/shared/labels/contract';
 import { excelImportChannels } from '../../src/shared/excel-import/contract';
 import {
@@ -1345,6 +1346,13 @@ describe('document template IPC boundary', () => {
   });
 });
 
+const dataMergeApplyRequest = {
+  sources: [{ path: '/copies/a.pabak', checksum: 'a'.repeat(64) }],
+  decisions: [
+    { kind: 'VERSION' as const, conflictId: 'VERSIONS:locations:L1', sourceId: 'WORKING' },
+  ],
+};
+
 const labelsRequest = {
   cards: [{ inventoryItemId: 'card-1', copies: 2 }],
   fields: ['NOMENCLATURE_NUMBER' as const, 'NAME' as const],
@@ -1388,6 +1396,7 @@ describe('preload accounting API', () => {
     expect(Object.keys(api)).toEqual([
       'home',
       'data',
+      'dataMerge',
       'documentTemplates',
       'documents',
       'generatedDocuments',
@@ -1492,6 +1501,7 @@ describe('preload accounting API', () => {
       'getBalanceHealth',
       'exportAnalytics',
     ]);
+    expect(Object.keys(api.dataMerge)).toEqual(['pickSources', 'apply']);
     expect(Object.keys(api.dataQuality)).toEqual(['report']);
     expect(Object.keys(api.labels)).toEqual(['generate']);
     expect(Object.keys(api.excelImport)).toEqual(['inspect', 'reconcile', 'preview', 'commit']);
@@ -2110,6 +2120,16 @@ describe('preload accounting API', () => {
           api.home.exportAnalytics({ mode: 'DISTRIBUTION', dimension: 'SOURCE', metric: 'VALUE' }),
         channel: homeChannels.exportAnalytics.name,
         request: { mode: 'DISTRIBUTION', dimension: 'SOURCE', metric: 'VALUE' },
+      },
+      {
+        invoke: () => api.dataMerge.pickSources(),
+        channel: dataMergeChannels.pickSources.name,
+        request: undefined,
+      },
+      {
+        invoke: () => api.dataMerge.apply(dataMergeApplyRequest),
+        channel: dataMergeChannels.apply.name,
+        request: dataMergeApplyRequest,
       },
       {
         invoke: () => api.dataQuality.report(),

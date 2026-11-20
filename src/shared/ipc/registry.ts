@@ -1,6 +1,7 @@
 import { homeChannels } from '../home/contract';
 import { dataQualityChannels } from '../data-quality/contract';
 import { dataChannels } from '../data/contract';
+import { dataMergeChannels } from '../data-merge/contract';
 import { inventoryChannels } from '../inventory/contract';
 import { labelsChannels } from '../labels/contract';
 import { excelImportChannels } from '../excel-import/contract';
@@ -24,6 +25,7 @@ import type { ChannelName, ChannelRegistry, NamespaceChannels, RegistryApi } fro
 export const accountingChannels = {
   home: homeChannels,
   data: dataChannels,
+  dataMerge: dataMergeChannels,
   documentTemplates: documentTemplatesChannels,
   documents: documentsChannels,
   generatedDocuments: generatedDocumentsChannels,
