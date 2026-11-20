@@ -1,0 +1,1 @@
+export { MergeResultModal } from './MergeResultModal';

@@ -48,6 +48,18 @@ function mootConflictIds(analysis: MergeAnalysisDto, choices: MergeChoices): Rea
   return moot;
 }
 
+/**
+ * Whether a choice settles its conflict. «Different records» settles a collision only once one of
+ * the records has been given a new, non-blank key value.
+ */
+function answers(choice: MergeDecisionDto | undefined): boolean {
+  if (choice === undefined) return false;
+  if (choice.kind !== 'DISTINCT') return true;
+  return choice.newKeyValues.some(({ values }) =>
+    values.every((value) => (typeof value === 'string' ? value.trim() !== '' : value !== null)),
+  );
+}
+
 export type MergeWizard = {
   readonly state: MergeWizardState;
   /** `true` while the dialog, the analysis or the merge is running. */
@@ -82,7 +94,9 @@ export function useMergeWizard(): MergeWizard {
     analysed === null
       ? []
       : analysed.analysis.conflicts
-          .filter((conflict) => !analysed.choices.has(conflict.id) && !moot.has(conflict.id))
+          .filter(
+            (conflict) => !answers(analysed.choices.get(conflict.id)) && !moot.has(conflict.id),
+          )
           .map((conflict) => conflict.id);
 
   async function pickSources(): Promise<void> {
