@@ -113,6 +113,8 @@ export const mergeApplyRequestSchema = z.strictObject({
   decisions: z.array(mergeDecisionSchema).max(100_000),
 });
 
+export type MergeApplyRequest = z.infer<typeof mergeApplyRequestSchema>;
+
 /** The paths come from the analysis the user saw; they are never typed or chosen in the renderer. */
 export const dataMergeChannels = {
   pickSources: defineChannel<MergePickOutcomeDto>()({

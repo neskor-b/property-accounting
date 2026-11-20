@@ -3,7 +3,7 @@ import { snoozeBackupReminder } from './backup-reminder';
 
 /** Why the backup question is asked; each reason has its own copy in `backup-guard-copy.ts`. */
 export type BackupGuardReason =
-  'REMINDER' | 'EXCEL_IMPORT' | 'BALANCE_REBUILD' | 'NEW_DATABASE' | 'RESTORE';
+  'REMINDER' | 'EXCEL_IMPORT' | 'BALANCE_REBUILD' | 'BACKUP_MERGE' | 'NEW_DATABASE' | 'RESTORE';
 
 /** The size of an Excel import, shown so the user sees how much one click will write. */
 export type ExcelImportScale = {
@@ -26,7 +26,7 @@ export type BackupGuardRequest =
       readonly scale: ExcelImportScale;
       readonly run: () => Promise<void>;
     }
-  | { readonly reason: 'BALANCE_REBUILD'; readonly run: () => Promise<void> }
+  | { readonly reason: 'BALANCE_REBUILD' | 'BACKUP_MERGE'; readonly run: () => Promise<void> }
   | {
       readonly reason: 'NEW_DATABASE' | 'RESTORE';
       readonly run: (choice: { readonly createBackup: boolean }) => Promise<void>;
@@ -54,6 +54,7 @@ export async function runUnguarded(request: GuardedActionRequest): Promise<void>
       return request.run({ createBackup: false });
     case 'EXCEL_IMPORT':
     case 'BALANCE_REBUILD':
+    case 'BACKUP_MERGE':
       return request.run();
   }
 }
@@ -82,6 +83,7 @@ export async function playBackupGuardChoice(input: {
       return 'DONE';
     case 'EXCEL_IMPORT':
     case 'BALANCE_REBUILD':
+    case 'BACKUP_MERGE':
       if (choice === 'ACCEPT' && (await input.createBackup()) !== 'CREATED') return 'CANCELLED';
       await request.run();
       return 'DONE';
