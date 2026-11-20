@@ -23,6 +23,7 @@ import type { TransactionRunner } from '../transaction-runner';
 import { storageFailure } from '../storage-failure';
 import type { OperationFailure } from './failures';
 import { checkOperationReferences, referenceNotFound } from './operation-references';
+import { rebuildBalancesWithin } from './rebuild-balances';
 import type {
   BalanceProjection,
   BasisDocumentLinks,
@@ -520,19 +521,11 @@ export class OperationCommands<Transaction> {
   private rebuildInTransaction(
     transaction: Transaction,
   ): Result<BalanceCheckDto, OperationFailure> {
-    const operations = this.journal.readPostedChronologically(transaction);
-    const replayedBalances = replayPostedOperations(operations);
-    if (!replayedBalances.ok) {
-      return replayedBalances;
-    }
-    const wasConsistent = this.balances.replaceFromRebuild(transaction, {
-      balances: replayedBalances.value,
+    return rebuildBalancesWithin({
+      transaction,
+      journal: this.journal,
+      balances: this.balances,
       at: this.system.now(),
-    });
-    return ok({
-      wasConsistent,
-      operationCount: operations.length,
-      balanceCount: replayedBalances.value.length,
     });
   }
 }
