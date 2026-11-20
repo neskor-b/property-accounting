@@ -5,7 +5,7 @@ import {
   type MergeRow,
   type MergeSource,
 } from './merge-model';
-import { planMerge, type VersionsConflict } from './plan-merge';
+import { planMerge, type UniqueKeyConflict, type VersionsConflict } from './plan-merge';
 
 const locations: AggregateDescriptor = {
   root: 'locations',
@@ -254,5 +254,161 @@ describe('planMerge — new, identical and diverging aggregates', () => {
     });
     expect(plan.conflicts).toEqual([]);
     expect(plan.perSource).toEqual([{ sourceId: 'a.pabak', fresh: 0, identical: 0, conflicting: 0 }]);
+  });
+});
+
+const inventoryItems: AggregateDescriptor = {
+  root: 'inventory_items',
+  children: [],
+  uniqueKeys: [
+    { name: 'nomenclature_number', columns: ['nomenclature_number'] },
+    { name: 'inventory_number', columns: ['inventory_number'] },
+  ],
+  references: [],
+};
+
+const documents: AggregateDescriptor = {
+  root: 'documents',
+  children: [],
+  uniqueKeys: [],
+  references: [],
+};
+
+function item(id: string, nomenclature: string, inventoryNumber: string | null = null): MergeRow {
+  return { id, nomenclature_number: nomenclature, inventory_number: inventoryNumber, updated_at: '2026-01-01' };
+}
+
+function uniqueConflicts(plan: ReturnType<typeof planMerge>): UniqueKeyConflict[] {
+  return plan.conflicts.filter((conflict): conflict is UniqueKeyConflict => conflict.kind === 'UNIQUE_KEY');
+}
+
+describe('planMerge — unique key collisions and warnings', () => {
+  it('distinct ids with same nomenclature_number yield a UNIQUE_KEY conflict', () => {
+    const plan = planMerge({
+      descriptors: [inventoryItems],
+      sources: [
+        source(WORKING_SOURCE, { inventory_items: [item('W1', '1042')] }),
+        source('a.pabak', { inventory_items: [item('C1', '1042')] }),
+      ],
+    });
+    const [conflict] = uniqueConflicts(plan);
+    expect(plan.conflicts).toHaveLength(1);
+    expect(conflict).toMatchObject({
+      kind: 'UNIQUE_KEY',
+      id: 'UNIQUE_KEY:inventory_items:nomenclature_number:["1042"]',
+      root: 'inventory_items',
+      keyName: 'nomenclature_number',
+      values: ['1042'],
+    });
+    expect(conflict!.members.map((member) => member.ref.id)).toEqual(['C1', 'W1']);
+  });
+
+  it('NULL inventory_number never collides', () => {
+    const plan = planMerge({
+      descriptors: [inventoryItems],
+      sources: [
+        source(WORKING_SOURCE, { inventory_items: [item('W1', '1', null)] }),
+        source('a.pabak', { inventory_items: [item('C1', '2', null)] }),
+      ],
+    });
+    expect(plan.conflicts).toEqual([]);
+  });
+
+  it('collision is found through a non-suggested version', () => {
+    const older = { ...item('X', '1'), updated_at: '2026-01-01' };
+    const newer = { ...item('X', '2'), updated_at: '2026-02-01' };
+    const plan = planMerge({
+      descriptors: [inventoryItems],
+      sources: [
+        source(WORKING_SOURCE, { inventory_items: [older] }),
+        source('a.pabak', { inventory_items: [newer, item('Y', '1')] }),
+      ],
+    });
+    const collisions = uniqueConflicts(plan);
+    expect(collisions.map((conflict) => conflict.values)).toEqual([['1']]);
+    const [members] = collisions.map((conflict) => conflict.members);
+    expect(members!.find((member) => member.ref.id === 'X')!.versions).toHaveLength(2);
+  });
+
+  it('same id in two sources never collides with itself', () => {
+    const plan = planMerge({
+      descriptors: [inventoryItems],
+      sources: [
+        source(WORKING_SOURCE, { inventory_items: [item('A', '1')] }),
+        source('a.pabak', { inventory_items: [item('A', '1')] }),
+      ],
+    });
+    expect(plan.conflicts).toEqual([]);
+  });
+
+  it('two documents of one type with same number and date give a warning not a conflict', () => {
+    const document = (id: string, number: string | null = '7'): MergeRow => ({
+      id,
+      document_type_id: 'T1',
+      number,
+      document_date: '2026-05-01',
+    });
+    const plan = planMerge({
+      descriptors: [documents],
+      sources: [
+        source(WORKING_SOURCE, { documents: [document('D1')] }),
+        source('a.pabak', { documents: [document('D2')] }),
+      ],
+    });
+    expect(plan.conflicts).toEqual([]);
+    expect(plan.warnings).toEqual([
+      {
+        kind: 'POSSIBLE_DUPLICATE_DOCUMENT',
+        refs: [
+          { root: 'documents', id: 'D1' },
+          { root: 'documents', id: 'D2' },
+        ],
+      },
+    ]);
+  });
+
+  it('documents without a number never warn', () => {
+    const document = (id: string): MergeRow => ({
+      id,
+      document_type_id: 'T1',
+      number: null,
+      document_date: '2026-05-01',
+    });
+    const plan = planMerge({
+      descriptors: [documents],
+      sources: [
+        source(WORKING_SOURCE, { documents: [document('D1')] }),
+        source('a.pabak', { documents: [document('D2')] }),
+      ],
+    });
+    expect(plan.warnings).toEqual([]);
+  });
+
+  it('documents of different types or dates never warn', () => {
+    const plan = planMerge({
+      descriptors: [documents],
+      sources: [
+        source(WORKING_SOURCE, {
+          documents: [{ id: 'D1', document_type_id: 'T1', number: '7', document_date: '2026-05-01' }],
+        }),
+        source('a.pabak', {
+          documents: [
+            { id: 'D2', document_type_id: 'T2', number: '7', document_date: '2026-05-01' },
+            { id: 'D3', document_type_id: 'T1', number: '7', document_date: '2026-05-02' },
+          ],
+        }),
+      ],
+    });
+    expect(plan.warnings).toEqual([]);
+  });
+
+  it('plan ids are stable across source order', () => {
+    const working = source(WORKING_SOURCE, { inventory_items: [item('W1', '1042')] });
+    const a = source('a.pabak', { inventory_items: [item('C1', '1042')] });
+    const b = source('b.pabak', { inventory_items: [item('C2', '1042')] });
+    const forward = planMerge({ descriptors: [inventoryItems], sources: [working, a, b] });
+    const backward = planMerge({ descriptors: [inventoryItems], sources: [b, a, working] });
+    expect(backward).toEqual(forward);
+    expect(uniqueConflicts(forward)[0]!.members.map((member) => member.ref.id)).toEqual(['C1', 'C2', 'W1']);
   });
 });

@@ -8,6 +8,7 @@ import {
   type MergeRows,
   type MergeSource,
   type SourceId,
+  type SqlValue,
 } from './merge-model';
 
 /**
@@ -29,9 +30,32 @@ export type VersionsConflict = {
   readonly suggestedSourceId: SourceId | null;
 };
 
-export type MergeConflict = VersionsConflict;
+/**
+ * Different `id`s that carry the same unique-key value in some version. The
+ * search covers every version of every `id` (a conservative superset: a
+ * collision may disappear once versions are chosen). Values with `NULL` are
+ * skipped. The id embeds `JSON.stringify(values)`, so key columns hold text
+ * or integers.
+ */
+export type UniqueKeyConflict = {
+  readonly kind: 'UNIQUE_KEY';
+  /** `UNIQUE_KEY:<root>:<name>:<json values>` */
+  readonly id: string;
+  readonly root: string;
+  readonly keyName: string;
+  readonly values: readonly SqlValue[];
+  /** At least two different ids, sorted by id. */
+  readonly members: readonly { readonly ref: AggregateRef; readonly versions: readonly AggregateVersion[] }[];
+};
 
-export type MergeWarning = never;
+export type MergeConflict = VersionsConflict | UniqueKeyConflict;
+
+/** Does not block the merge; shown in the report. */
+export type MergeWarning = {
+  readonly kind: 'POSSIBLE_DUPLICATE_DOCUMENT';
+  /** Documents of one type with the same number and date under different ids, sorted by id. */
+  readonly refs: readonly AggregateRef[];
+};
 
 export type SourceTally = {
   readonly sourceId: SourceId;
@@ -62,16 +86,18 @@ export function planMerge(input: {
   const tallies = new Map<SourceId, { fresh: number; identical: number; conflicting: number }>(
     copies.map((copy) => [copy.id, { fresh: 0, identical: 0, conflicting: 0 }]),
   );
-  const conflicts: VersionsConflict[] = [];
+  const conflicts: MergeConflict[] = [];
+  const warnings: MergeWarning[] = [];
 
   for (const descriptor of input.descriptors) {
     const held = [working, ...copies].map((source) => ({
       sourceId: source.id,
       aggregates: collectAggregates(descriptor, source),
     }));
-    const copyIds = new Set(held.slice(1).flatMap((entry) => [...entry.aggregates.keys()]));
+    const ids = [...new Set(held.flatMap((entry) => [...entry.aggregates.keys()]))].sort(compareText);
+    const versionsById = new Map<string, readonly AggregateVersion[]>();
 
-    for (const id of [...copyIds].sort(compareText)) {
+    for (const id of ids) {
       const holders = held
         .filter((entry) => entry.aggregates.has(id))
         .map((entry) => {
@@ -80,6 +106,7 @@ export function planMerge(input: {
         })
         .sort((left, right) => compareText(left.sourceId, right.sourceId));
       const versions = groupVersions(holders);
+      versionsById.set(id, versions);
       const workingFingerprint = holders.find((holder) => holder.sourceId === WORKING_SOURCE)?.fingerprint;
 
       for (const holder of holders) {
@@ -100,13 +127,18 @@ export function planMerge(input: {
         conflicts.push(versionsConflict(descriptor.root, id, versions));
       }
     }
+
+    conflicts.push(...uniqueKeyConflicts(descriptor, versionsById));
+    if (descriptor.root === 'documents') {
+      warnings.push(...duplicateDocumentWarnings(versionsById));
+    }
   }
 
   return {
     sourceIds: copies.map((copy) => copy.id),
     conflicts: conflicts.sort((left, right) => compareText(left.id, right.id)),
     perSource: copies.map((copy) => ({ sourceId: copy.id, ...tallies.get(copy.id)! })),
-    warnings: [],
+    warnings: warnings.sort((left, right) => compareText(left.refs[0]!.id, right.refs[0]!.id)),
   };
 }
 
@@ -234,4 +266,77 @@ function suggestSource(
   }
   const sourceIds = newestVersions[0]!.sourceIds;
   return sourceIds.includes(WORKING_SOURCE) ? WORKING_SOURCE : sourceIds[0]!;
+}
+
+/** Every version of every id contributes its key values; two different ids on one value collide. */
+function uniqueKeyConflicts(
+  descriptor: AggregateDescriptor,
+  versionsById: ReadonlyMap<string, readonly AggregateVersion[]>,
+): UniqueKeyConflict[] {
+  const conflicts: UniqueKeyConflict[] = [];
+  for (const key of descriptor.uniqueKeys) {
+    const idsByValues = new Map<string, { values: SqlValue[]; ids: Set<string> }>();
+    for (const [id, versions] of versionsById) {
+      for (const version of versions) {
+        const row = version.rows[descriptor.root]![0]!;
+        const values = key.columns.map((column) => row[column] ?? null);
+        if (values.some((value) => value === null)) {
+          continue;
+        }
+        const text = JSON.stringify(values);
+        const entry = idsByValues.get(text) ?? { values, ids: new Set<string>() };
+        entry.ids.add(id);
+        idsByValues.set(text, entry);
+      }
+    }
+    for (const [text, { values, ids }] of idsByValues) {
+      if (ids.size < 2) {
+        continue;
+      }
+      conflicts.push({
+        kind: 'UNIQUE_KEY',
+        id: `UNIQUE_KEY:${descriptor.root}:${key.name}:${text}`,
+        root: descriptor.root,
+        keyName: key.name,
+        values,
+        members: [...ids].sort(compareText).map((id) => ({
+          ref: { root: descriptor.root, id },
+          versions: versionsById.get(id)!,
+        })),
+      });
+    }
+  }
+  return conflicts;
+}
+
+/** Only groups touched by a copy are reported: duplicates already in the working database are not the merge's doing. */
+function duplicateDocumentWarnings(
+  versionsById: ReadonlyMap<string, readonly AggregateVersion[]>,
+): MergeWarning[] {
+  const idsByIdentity = new Map<string, Set<string>>();
+  for (const [id, versions] of versionsById) {
+    for (const version of versions) {
+      const row = version.rows['documents']![0]!;
+      if (row['number'] === null || row['number'] === undefined) {
+        continue;
+      }
+      const identity = JSON.stringify([row['document_type_id'], row['number'], row['document_date']]);
+      const ids = idsByIdentity.get(identity) ?? new Set<string>();
+      ids.add(id);
+      idsByIdentity.set(identity, ids);
+    }
+  }
+  const warnings: MergeWarning[] = [];
+  for (const ids of idsByIdentity.values()) {
+    const touchedByCopy = [...ids].some((id) =>
+      versionsById.get(id)!.some((version) => version.sourceIds.some((sourceId) => sourceId !== WORKING_SOURCE)),
+    );
+    if (ids.size > 1 && touchedByCopy) {
+      warnings.push({
+        kind: 'POSSIBLE_DUPLICATE_DOCUMENT',
+        refs: [...ids].sort(compareText).map((id) => ({ root: 'documents', id })),
+      });
+    }
+  }
+  return warnings;
 }
