@@ -1,4 +1,5 @@
 import { fingerprintAggregate, fingerprintValue } from './aggregate-fingerprint';
+import { collectVersions, compareText, splitSources } from './aggregate-versions';
 import {
   WORKING_SOURCE,
   type AggregateDescriptor,
@@ -93,43 +94,25 @@ export function planMerge(input: {
   const warnings: MergeWarning[] = [];
 
   for (const descriptor of input.descriptors) {
-    const held = [working, ...copies].map((source) => ({
-      sourceId: source.id,
-      aggregates: collectAggregates(descriptor, source),
-    }));
-    const ids = [...new Set(held.flatMap((entry) => [...entry.aggregates.keys()]))].sort(
-      compareText,
-    );
-    const versionsById = new Map<string, readonly AggregateVersion[]>();
+    const versionsById = collectVersions(descriptor, [working, ...copies]);
 
-    for (const id of ids) {
-      const holders = held
-        .filter((entry) => entry.aggregates.has(id))
-        .map((entry) => {
-          const rows = entry.aggregates.get(id)!;
-          return { sourceId: entry.sourceId, rows, fingerprint: fingerprintAggregate(rows) };
-        })
-        .sort((left, right) => compareText(left.sourceId, right.sourceId));
-      const versions = groupVersions(holders);
-      versionsById.set(id, versions);
-      const workingFingerprint = holders.find(
-        (holder) => holder.sourceId === WORKING_SOURCE,
-      )?.fingerprint;
-
-      for (const holder of holders) {
-        const tally = tallies.get(holder.sourceId);
-        if (tally === undefined) {
-          continue;
-        }
-        if (workingFingerprint !== undefined && holder.fingerprint === workingFingerprint) {
-          tally.identical += 1;
-        } else if (versions.length === 1) {
-          tally.fresh += 1;
-        } else {
-          tally.conflicting += 1;
+    for (const [id, versions] of versionsById) {
+      for (const version of versions) {
+        const keptWorking = version.sourceIds.includes(WORKING_SOURCE);
+        for (const sourceId of version.sourceIds) {
+          const tally = tallies.get(sourceId);
+          if (tally === undefined) {
+            continue;
+          }
+          if (keptWorking) {
+            tally.identical += 1;
+          } else if (versions.length === 1) {
+            tally.fresh += 1;
+          } else {
+            tally.conflicting += 1;
+          }
         }
       }
-
       if (versions.length > 1) {
         conflicts.push(versionsConflict(descriptor.root, id, versions));
       }
@@ -149,82 +132,9 @@ export function planMerge(input: {
   };
 }
 
-function splitSources(sources: readonly MergeSource[]): {
-  working: MergeSource;
-  copies: readonly MergeSource[];
-} {
-  const unique = new Map<SourceId, MergeSource>();
-  for (const source of sources) {
-    if (!unique.has(source.id)) {
-      unique.set(source.id, source);
-    }
-  }
-  const working = unique.get(WORKING_SOURCE);
-  if (working === undefined) {
-    throw new Error('planMerge requires the working source');
-  }
-  unique.delete(WORKING_SOURCE);
-  const copies = [...unique.values()].sort((left, right) => compareText(left.id, right.id));
-  return { working, copies };
-}
-
-function compareText(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
-}
-
-/** Root rows of one source, each gathered with the child rows it owns, keyed by root `id`. */
-function collectAggregates(
-  descriptor: AggregateDescriptor,
-  source: MergeSource,
-): ReadonlyMap<string, MergeRows> {
-  const childIndexes = descriptor.children.map((link) => {
-    const index = new Map<string, MergeRow[]>();
-    for (const row of source.tables[link.table] ?? []) {
-      const key = rowKey(row, link.childColumns);
-      if (key !== null) {
-        index.set(key, [...(index.get(key) ?? []), row]);
-      }
-    }
-    return index;
-  });
-
-  const aggregates = new Map<string, MergeRows>();
-  for (const root of source.tables[descriptor.root] ?? []) {
-    const rows: Record<string, readonly MergeRow[]> = { [descriptor.root]: [root] };
-    descriptor.children.forEach((link, position) => {
-      const found = (rows[link.ownerTable] ?? []).flatMap((owner) => {
-        const key = rowKey(owner, link.ownerColumns);
-        return key === null ? [] : (childIndexes[position]!.get(key) ?? []);
-      });
-      rows[link.table] = [...(rows[link.table] ?? []), ...found];
-    });
-    aggregates.set(String(root['id']), rows);
-  }
-  return aggregates;
-}
-
-/** `null` when any column is `NULL`: such a row points at no owner. */
-function rowKey(row: MergeRow, columns: readonly string[]): string | null {
-  const values = columns.map((column) => row[column] ?? null);
-  if (values.some((value) => value === null)) {
-    return null;
-  }
-  return values.map((value) => fingerprintValue(value!)).join('|');
-}
-
-function groupVersions(
-  holders: readonly { sourceId: SourceId; rows: MergeRows; fingerprint: string }[],
-): AggregateVersion[] {
-  const groups = new Map<string, { sourceIds: SourceId[]; rows: MergeRows }>();
-  for (const holder of holders) {
-    const group = groups.get(holder.fingerprint);
-    if (group === undefined) {
-      groups.set(holder.fingerprint, { sourceIds: [holder.sourceId], rows: holder.rows });
-    } else {
-      group.sourceIds.push(holder.sourceId);
-    }
-  }
-  return [...groups.values()];
+/** Conflict id of the diverging versions of one aggregate; the resolver and the UI address decisions by it. */
+export function versionsConflictId(ref: AggregateRef): string {
+  return `VERSIONS:${ref.root}:${ref.id}`;
 }
 
 function versionsConflict(
@@ -245,7 +155,7 @@ function versionsConflict(
 
   return {
     kind: 'VERSIONS',
-    id: `VERSIONS:${root}:${id}`,
+    id: versionsConflictId({ root, id }),
     ref: { root, id },
     versions,
     differingColumns,
