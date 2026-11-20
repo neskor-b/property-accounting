@@ -381,3 +381,76 @@ function emptyItemRows(row: MergeRow) {
     inventory_document_links: [],
   };
 }
+
+describe('SqliteMergeStore with nested composite children', () => {
+  function seedTypes(sqlite: BetterSqlite3.Database): void {
+    sqlite.exec(`
+      INSERT INTO document_types (id, name) VALUES ('DT1', 'Акт');
+      INSERT INTO operation_types (id, name, primitive)
+        VALUES ('OT1', 'Тип 1', 'INCOMING'), ('OT2', 'Тип 2', 'OUTGOING');
+      INSERT INTO operation_type_basis_groups (operation_type_id, id, name)
+        VALUES ('OT1', 'G1', 'Група 1'), ('OT2', 'G2', 'Група 2');
+      INSERT INTO operation_type_basis_group_types (operation_type_id, group_id, document_type_id)
+        VALUES ('OT1', 'G1', 'DT1');
+    `);
+    sqlite.exec(`
+      INSERT INTO document_types (id, name) VALUES ('DT2', 'Накладна');
+      INSERT INTO operation_type_basis_group_types (operation_type_id, group_id, document_type_id)
+        VALUES ('OT2', 'G2', 'DT2');
+    `);
+  }
+
+  it('deleting an aggregate removes every level of its children and no other aggregate rows', () => {
+    const { sqlite, apply } = setup();
+    seedTypes(sqlite);
+
+    apply({ deletes: [{ root: 'operation_types', id: 'OT1' }] });
+
+    expect(rows(sqlite, 'operation_types').map((row) => row['id'])).toEqual(['OT2']);
+    expect(rows(sqlite, 'operation_type_basis_groups').map((row) => row['id'])).toEqual(['G2']);
+    expect(rows(sqlite, 'operation_type_basis_group_types')).toMatchObject([
+      { operation_type_id: 'OT2', group_id: 'G2', document_type_id: 'DT2' },
+    ]);
+  });
+
+  it('replacing an aggregate swaps its nested children and leaves the others alone', () => {
+    const { sqlite, store, apply } = setup();
+    seedTypes(sqlite);
+    const working = store.readWorking().tables;
+
+    apply({
+      writes: [
+        {
+          ref: { root: 'operation_types', id: 'OT1' },
+          rows: {
+            operation_types: working['operation_types']!.filter((row) => row['id'] === 'OT1'),
+            operation_type_document_types: [],
+            operation_type_basis_groups: [
+              ...working['operation_type_basis_groups']!.filter((row) => row['id'] === 'G1'),
+              { operation_type_id: 'OT1', id: 'G3', name: 'Нова група' },
+            ],
+            operation_type_basis_group_types: [
+              { operation_type_id: 'OT1', group_id: 'G3', document_type_id: 'DT1' },
+            ],
+          },
+        },
+      ],
+    });
+
+    expect(rows(sqlite, 'operation_type_basis_groups').map((row) => row['id'])).toEqual([
+      'G2',
+      'G1',
+      'G3',
+    ]);
+    expect(
+      rows(sqlite, 'operation_type_basis_group_types').map((row) => [
+        row['operation_type_id'],
+        row['group_id'],
+      ]),
+    ).toEqual([
+      ['OT2', 'G2'],
+      ['OT1', 'G3'],
+    ]);
+    expect(store.checkReferences(sqlite)).toEqual([]);
+  });
+});
